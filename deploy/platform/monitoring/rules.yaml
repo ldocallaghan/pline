@@ -1,0 +1,199 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+data:
+  recording.yaml: |
+    groups:
+      - name: plumbline-recording
+        rules:
+          - record: plumbline:requests:rate1m
+            expr: sum by (code, result) (rate(plumbline_requests_total[1m]))
+          # Requests that count against availability: server errors, model
+          # and index mismatches, and incomplete results refused with 503.
+          # 429 refusals are counted on their own and left out of both sides.
+          - record: plumbline:requests_bad:rate5m
+            expr: sum(rate(plumbline_requests_total{code=~"5..|409"}[5m])) or vector(0)
+          - record: plumbline:requests_counted:rate5m
+            expr: sum(rate(plumbline_requests_total{code!="429"}[5m]))
+          - record: plumbline:error_ratio:rate5m
+            expr: plumbline:requests_bad:rate5m / plumbline:requests_counted:rate5m
+          - record: plumbline:error_ratio:rate30m
+            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[30m])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[30m]))
+          - record: plumbline:error_ratio:rate1h
+            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[1h])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[1h]))
+          - record: plumbline:error_ratio:rate6h
+            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[6h])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[6h]))
+          - record: plumbline:latency_complete:p95_5m
+            expr: histogram_quantile(0.95, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result="complete"}[5m])))
+          - record: plumbline:latency_complete:p99_5m
+            expr: histogram_quantile(0.99, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result="complete"}[5m])))
+          - record: plumbline:refused_ratio:rate5m
+            expr: (sum(rate(plumbline_requests_total{code="429"}[5m])) or vector(0)) / sum(rate(plumbline_requests_total[5m]))
+          - record: plumbline:probe_recall:mean15m
+            expr: sum(increase(plumbline_probe_recall_sum[15m])) / sum(increase(plumbline_probe_recall_count[15m]))
+
+  alerts.yaml: |
+    groups:
+      - name: plumbline-slo
+        rules:
+          # Availability objective: 99.5% over 30 days, so the error budget
+          # is 0.5%. Burn-rate alerts after the multiwindow method.
+          - alert: PlumblineErrorBudgetBurnFast
+            expr: plumbline:error_ratio:rate1h > (14.4 * 0.005) and plumbline:error_ratio:rate5m > (14.4 * 0.005)
+            for: 2m
+            labels: {severity: critical}
+            annotations:
+              summary: "Error budget burning 14 times too fast (1h and 5m windows)."
+              runbook_url: RUNBOOK.md#plumblineerrorbudgetburnfast
+          - alert: PlumblineErrorBudgetBurnSlow
+            expr: plumbline:error_ratio:rate6h > (6 * 0.005) and plumbline:error_ratio:rate30m > (6 * 0.005)
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "Error budget burning 6 times too fast (6h and 30m windows)."
+              runbook_url: RUNBOOK.md#plumblineerrorbudgetburnslow
+          - alert: PlumblineLatencyHigh
+            expr: plumbline:latency_complete:p95_5m > 0.15
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "p95 latency of complete searches is {{ $value | humanizeDuration }}, above 150 ms."
+              runbook_url: RUNBOOK.md#plumblinelatencyhigh
+          - alert: PlumblineOverloaded
+            expr: plumbline:refused_ratio:rate5m > 0.05
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "More than 5% of searches refused with 429 for 10 minutes."
+              runbook_url: RUNBOOK.md#plumblineoverloaded
+
+      - name: plumbline-correctness
+        rules:
+          - alert: PlumblineCompleteResultBelowRecall
+            expr: increase(plumbline_probe_complete_below_threshold_total[10m]) > 0
+            labels: {severity: critical}
+            annotations:
+              summary: "A response marked complete missed the per-query recall threshold."
+              runbook_url: RUNBOOK.md#plumblinecompleteresultbelowrecall
+          - alert: PlumblineProbeRecallLow
+            expr: plumbline:probe_recall:mean15m < 0.97
+            for: 10m
+            labels: {severity: critical}
+            annotations:
+              summary: "Mean probe recall over 15 minutes is {{ $value }}, below 0.97."
+              runbook_url: RUNBOOK.md#plumblineproberecalllow
+          - alert: PlumblineModelIndexMismatch
+            expr: min(plumbline_model_index_match) == 0
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "A pod's model fingerprint differs from its index's model fingerprint."
+              runbook_url: RUNBOOK.md#plumblinemodelindexmismatch
+          - alert: PlumblineShardUnverified
+            expr: min by (shard) (plumbline_shard_verified) == 0
+            for: 2m
+            labels: {severity: critical}
+            annotations:
+              summary: "Shard key {{ $labels.shard }} failed its count check."
+              runbook_url: RUNBOOK.md#plumblineshardunverified
+          - alert: PlumblineIncompleteResults
+            expr: sum(rate(plumbline_requests_total{result=~"incomplete|degraded"}[5m])) > 0
+            for: 3m
+            labels: {severity: warning}
+            annotations:
+              summary: "Searches are returning incomplete or degraded results."
+              runbook_url: RUNBOOK.md#plumblineincompleteresults
+          - alert: PlumblineProberSilent
+            expr: sum(rate(plumbline_probe_requests_total[5m])) == 0 or absent(plumbline_probe_requests_total)
+            for: 5m
+            labels: {severity: warning}
+            annotations:
+              summary: "The in-cluster prober has sent no requests for 5 minutes."
+              runbook_url: RUNBOOK.md#plumblinepobersilent
+          - alert: PlumblineCanaryFailed
+            expr: max by (name) (flagger_canary_status{namespace="plumbline"}) == 2
+            labels: {severity: warning}
+            annotations:
+              summary: "Canary {{ $labels.name }} failed its analysis and was rolled back."
+              runbook_url: RUNBOOK.md#plumblinecanaryfailed
+
+      - name: plumbline-data
+        rules:
+          - alert: QdrantNodeDown
+            expr: up{job="qdrant"} == 0
+            for: 1m
+            labels: {severity: warning}
+            annotations:
+              summary: "Qdrant pod {{ $labels.pod }} is not answering scrapes."
+              runbook_url: RUNBOOK.md#qdrantnodedown
+          - alert: QdrantPodsMissing
+            expr: count(up{job="qdrant"} == 1) < 3 or absent(up{job="qdrant"})
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "Fewer than 3 Qdrant pods are up."
+              runbook_url: RUNBOOK.md#qdrantpodsmissing
+          - alert: QdrantDiskFilling
+            expr: node_filesystem_avail_bytes{mountpoint=~"/mnt/plumbline-qdrant|/var/lib/kubelet/.*hcloud.*"} / node_filesystem_size_bytes < 0.20
+            for: 2m
+            labels: {severity: warning}
+            annotations:
+              summary: "Qdrant disk on {{ $labels.node }} has {{ $value | humanizePercentage }} free."
+              runbook_url: RUNBOOK.md#qdrantdiskfilling
+          - alert: QdrantDiskFull
+            expr: node_filesystem_avail_bytes{mountpoint=~"/mnt/plumbline-qdrant|/var/lib/kubelet/.*hcloud.*"} / node_filesystem_size_bytes < 0.05
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "Qdrant disk on {{ $labels.node }} is nearly full."
+              runbook_url: RUNBOOK.md#qdrantdiskfull
+          - alert: BackupFailed
+            expr: plumbline_backup_last_failure_timestamp_seconds > (plumbline_backup_last_success_timestamp_seconds or vector(0))
+            labels: {severity: warning}
+            annotations:
+              summary: "The last backup run failed."
+              runbook_url: RUNBOOK.md#backupfailed
+          - alert: BackupStale
+            expr: time() - plumbline_backup_last_success_timestamp_seconds > 7 * 3600 or absent(plumbline_backup_last_success_timestamp_seconds)
+            for: 10m
+            labels: {severity: critical}
+            annotations:
+              summary: "No successful backup in the last 7 hours."
+              runbook_url: RUNBOOK.md#backupstale
+          - alert: RestoreVerifyFailed
+            expr: plumbline_restore_last_failure_timestamp_seconds > (plumbline_restore_last_success_timestamp_seconds or vector(0))
+            labels: {severity: critical}
+            annotations:
+              summary: "The last restore verification failed."
+              runbook_url: RUNBOOK.md#restoreverifyfailed
+          - alert: RestoreVerifyStale
+            expr: time() - plumbline_restore_last_success_timestamp_seconds > 26 * 3600 or absent(plumbline_restore_last_success_timestamp_seconds)
+            for: 10m
+            labels: {severity: critical}
+            annotations:
+              summary: "No backup has been restored and checked in the last 26 hours."
+              runbook_url: RUNBOOK.md#restoreverifystale
+
+      - name: platform
+        rules:
+          - alert: KubeNodeNotReady
+            expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+            for: 1m
+            labels: {severity: warning}
+            annotations:
+              summary: "Node {{ $labels.node }} is not ready."
+              runbook_url: RUNBOOK.md#kubenodenotready
+          - alert: PodCrashLooping
+            expr: increase(kube_pod_container_status_restarts_total{namespace=~"plumbline|monitoring|gateway|envoy-gateway-system|flux-system|flagger-system"}[15m]) > 3
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 15 minutes."
+              runbook_url: RUNBOOK.md#podcrashlooping
+          - alert: FluxReconcileFailing
+            expr: sum by (controller) (increase(controller_runtime_reconcile_errors_total{namespace="flux-system"}[10m])) > 2
+            labels: {severity: warning}
+            annotations:
+              summary: "Flux controller {{ $labels.controller }} has failed to reconcile more than twice in 10 minutes."
+              runbook_url: RUNBOOK.md#fluxreconcilefailing

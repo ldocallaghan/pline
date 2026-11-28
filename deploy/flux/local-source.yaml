@@ -1,0 +1,27 @@
+# Applied once by scripts/up.sh. The local cluster follows the main branch
+# of the local git server, which stands in for the GitHub repository.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: plumbline
+  namespace: flux-system
+spec:
+  interval: 30s
+  url: http://plumbline-git.flux-system.svc:23232/plumbline.git
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/deploy/
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cluster
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef: {kind: GitRepository, name: plumbline}
+  path: ./deploy/clusters/local
+  prune: true
+  wait: false

@@ -1,0 +1,34 @@
+# Flagger v1.45.0, from the project's kustomize/base/flagger at tag v1.45.0.
+# The vendored files are unmodified; the patch sets the mesh provider and the
+# Prometheus address.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flagger-system
+labels:
+  - pairs:
+      app: flagger
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - vendor/account.yaml
+  - vendor/rbac.yaml
+  - vendor/crd.yaml
+  - vendor/deployment.yaml
+images:
+  - name: ghcr.io/fluxcd/flagger
+    newTag: 1.45.0
+patches:
+  - target:
+      kind: Deployment
+      name: flagger
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args
+        value:
+          - -log-level=info
+          - -include-label-prefix=app.kubernetes.io
+          - -mesh-provider=gatewayapi:v1
+          - -metrics-server=http://prometheus.monitoring:9090
+      - op: add
+        path: /spec/template/spec/containers/0/securityContext/allowPrivilegeEscalation
+        value: false

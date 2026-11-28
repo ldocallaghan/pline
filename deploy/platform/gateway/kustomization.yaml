@@ -1,0 +1,6 @@
+# Envoy Gateway v1.10.0 install manifest (includes the Gateway API CRDs),
+# unmodified from the project's release assets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vendor/envoy-gateway-v1.10.0.yaml
