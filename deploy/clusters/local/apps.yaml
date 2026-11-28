@@ -1,0 +1,19 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: plumbline
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: gateway-config
+    - name: flagger
+    - name: monitoring
+  interval: 5m
+  retryInterval: 1m
+  sourceRef: {kind: GitRepository, name: plumbline}
+  path: ./deploy/apps/plumbline/local
+  # Qdrant volumes and the namespaces holding data are kept if removed from
+  # the repository by mistake.
+  prune: true
+  wait: false
+  timeout: 10m

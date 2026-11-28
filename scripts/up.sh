@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Create the local cluster and bring up the whole system.
+#
+#   scripts/up.sh
+#
+# Steps: tools, local registry and git server, kind cluster with three
+# workers, fixed-size Qdrant disks, image mirror, Plumbline images, secrets,
+# Flux, and a push of this repository to the local git server. Flux then
+# applies everything under deploy/. Loading the index is a separate step:
+# scripts/index.sh.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+# shellcheck source=versions.env
+source scripts/versions.env
+export PATH="$ROOT/.tools/bin:$PATH"
+
+CLUSTER=plumbline
+REGISTRY=plumbline-registry
+GITSRV=plumbline-git
+QDRANT_DISK_SIZE=${QDRANT_DISK_SIZE:-3G}
+WORK="$ROOT/.out"
+mkdir -p "$WORK"
+
+log() { printf '\n== %s\n' "$*"; }
+
+log "tools"
+scripts/tools.sh >/dev/null
+if [ ! -x .venv/bin/python ]; then
+  python3 -m venv .venv
+  .venv/bin/pip install -q -r requirements-dev.txt
+fi
+
+log "kind network, registry and git server"
+docker network inspect kind >/dev/null 2>&1 || docker network create kind >/dev/null
+if ! docker inspect "$REGISTRY" >/dev/null 2>&1; then
+  scripts/pull.sh "$REGISTRY_IMAGE" >/dev/null
+  docker run -d --restart=always --name "$REGISTRY" --network kind -p 127.0.0.1:5001:5000 "$REGISTRY_IMAGE" >/dev/null
+fi
+if ! docker inspect "$GITSRV" >/dev/null 2>&1; then
+  scripts/pull.sh "$SOFT_SERVE_IMAGE" >/dev/null
+  # Anonymous read and write is acceptable here: the server listens on the
+  # loopback address and on the kind network only.
+  docker run -d --restart=always --name "$GITSRV" --network kind -p 127.0.0.1:23232:23232 \
+    -e SOFT_SERVE_ANON_ACCESS=read-write -v plumbline-git-data:/soft-serve "$SOFT_SERVE_IMAGE" >/dev/null
+fi
+
+log "kind cluster"
+if ! kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
+  cfg="$WORK/kind-cluster.yaml"
+  .venv/bin/python scripts/kind_config.py deploy/kind/cluster.yaml > "$cfg"
+  kind create cluster --name "$CLUSTER" --config "$cfg" --wait 120s
+fi
+kubectl config use-context "kind-$CLUSTER" >/dev/null
+
+log "registry mirrors on each node"
+for node in $(kind get nodes --name "$CLUSTER"); do
+  for host in localhost:5001 docker.io quay.io ghcr.io registry.k8s.io; do
+    dir="/etc/containerd/certs.d/$host"
+    upstream="https://$host"
+    [ "$host" = docker.io ] && upstream="https://registry-1.docker.io"
+    [ "$host" = localhost:5001 ] && upstream="http://$REGISTRY:5000"
+    docker exec "$node" mkdir -p "$dir"
+    printf 'server = "%s"\n\n[host."http://%s:5000"]\n  capabilities = ["pull", "resolve"]\n' \
+      "$upstream" "$REGISTRY" | docker exec -i "$node" cp /dev/stdin "$dir/hosts.toml"
+  done
+done
+
+log "fixed-size Qdrant disks on workers"
+for node in $(kind get nodes --name "$CLUSTER" | grep worker); do
+  docker exec "$node" sh -c "
+    set -e
+    if ! mountpoint -q /mnt/plumbline-qdrant; then
+      [ -f /var/plumbline-qdrant.img ] || { truncate -s $QDRANT_DISK_SIZE /var/plumbline-qdrant.img; mkfs.ext4 -q /var/plumbline-qdrant.img; }
+      mkdir -p /mnt/plumbline-qdrant
+      mount -o loop /var/plumbline-qdrant.img /mnt/plumbline-qdrant
+      chown 1000:1000 /mnt/plumbline-qdrant
+    fi"
+done
+
+log "images"
+scripts/images.sh
+
+log "secrets (generated here, never committed)"
+rand() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
+for ns in plumbline plumbline-scratch monitoring backup-store flux-system; do
+  kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+done
+kubectl label namespace plumbline plumbline.dev/public=true --overwrite >/dev/null
+if ! kubectl -n plumbline get secret qdrant-api-key >/dev/null 2>&1; then
+  key="$(rand)"
+  for ns in plumbline monitoring; do
+    kubectl -n "$ns" create secret generic qdrant-api-key --from-literal=api-key="$key" >/dev/null
+  done
+fi
+if ! kubectl -n plumbline get secret plumbline-s3-credentials >/dev/null 2>&1; then
+  ak="plumbline$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
+  sk="$(rand)"
+  for ns in plumbline plumbline-scratch; do
+    kubectl -n "$ns" create secret generic plumbline-s3-credentials \
+      --from-literal=AWS_ACCESS_KEY_ID="$ak" --from-literal=AWS_SECRET_ACCESS_KEY="$sk" >/dev/null
+  done
+  printf '{"identities":[{"name":"plumbline","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$ak" "$sk" \
+    > "$WORK/s3.json"
+  kubectl -n backup-store create secret generic seaweedfs-s3-config --from-file=s3.json="$WORK/s3.json" >/dev/null
+  rm -f "$WORK/s3.json"
+fi
+if ! kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+  kubectl -n monitoring create secret generic grafana-admin --from-literal=password="$(rand)" >/dev/null
+fi
+
+log "flux"
+kubectl apply --server-side -f deploy/flux/flux-v2.10.1.yaml >/dev/null
+kubectl -n flux-system rollout status deploy/source-controller --timeout=180s
+kubectl -n flux-system rollout status deploy/kustomize-controller --timeout=180s
+# The git server runs outside the cluster on the kind network. A Service
+# with a fixed endpoint gives it a cluster DNS name.
+git_ip="$(docker inspect -f '{{(index .NetworkSettings.Networks "kind").IPAddress}}' "$GITSRV")"
+cat <<EOF | kubectl apply -f - >/dev/null
+apiVersion: v1
+kind: Service
+metadata:
+  name: plumbline-git
+  namespace: flux-system
+spec:
+  ports:
+    - name: http
+      port: 23232
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: plumbline-git
+  namespace: flux-system
+  labels:
+    kubernetes.io/service-name: plumbline-git
+addressType: IPv4
+ports:
+  - name: http
+    port: 23232
+endpoints:
+  - addresses: ["$git_ip"]
+EOF
+
+log "push this repository to the local git server"
+scripts/push-local.sh
+
+kubectl apply -f deploy/flux/local-source.yaml >/dev/null
+echo "waiting for Flux to apply the platform (this takes a few minutes)"
+for ks in gateway flagger monitoring backup-store gateway-config; do
+  kubectl -n flux-system wait kustomization/"$ks" --for=condition=Ready --timeout=15m
+done
+
+log "buckets"
+.venv/bin/python scripts/buckets.py
+
+cat <<EOF
+
+The cluster is up.
+  API (through the gateway)  http://localhost:8080/v1/search
+  Grafana                    http://localhost:3000   (user admin, password: kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d)
+  Prometheus                 http://localhost:9090
+Next: scripts/index.sh to build and load the index.
+EOF

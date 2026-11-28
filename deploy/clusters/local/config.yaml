@@ -1,0 +1,27 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: gateway-config
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: gateway
+  interval: 10m
+  sourceRef: {kind: GitRepository, name: plumbline}
+  path: ./deploy/platform/gateway-config
+  prune: true
+  wait: true
+  timeout: 5m
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: local-access
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: monitoring
+  interval: 10m
+  sourceRef: {kind: GitRepository, name: plumbline}
+  path: ./deploy/platform/local-access
+  prune: true
