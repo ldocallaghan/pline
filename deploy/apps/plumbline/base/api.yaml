@@ -1,0 +1,201 @@
+# The search API. Flagger owns rollouts of this Deployment: a change to its
+# pod template (image, model, index version, settings) starts a canary that
+# is promoted only when the recall gate and the metric checks pass.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plumbline-api
+  namespace: plumbline
+  labels:
+    app: plumbline-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: plumbline-api
+  template:
+    metadata:
+      labels:
+        app: plumbline-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: [plumbline-api, plumbline-api-primary]
+                topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: plumbline-api
+          env:
+            # The index this release serves. The API refuses queries if the
+            # index was built by a different model.
+            - name: PLUMBLINE_INDEX_VERSION
+              value: 20261128a-me3dc6cb60a80
+            - name: PLUMBLINE_QDRANT_URL
+              value: http://qdrant.plumbline:6333
+            - name: PLUMBLINE_QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: api-key
+            - name: PLUMBLINE_EMBED_THREADS
+              value: "1"
+            - name: PLUMBLINE_MAX_CONCURRENCY
+              value: "4"
+            - name: PLUMBLINE_MAX_QUEUE
+              value: "8"
+            - name: PLUMBLINE_MAX_WAIT_MS
+              value: "100"
+            - name: PLUMBLINE_SHARD_TIMEOUT_MS
+              value: "500"
+            - name: PLUMBLINE_COUNT_EACH_REQUEST
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 500m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: plumbline-api
+  namespace: plumbline
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: plumbline-api-primary
+---
+apiVersion: flagger.app/v1beta1
+kind: MetricTemplate
+metadata:
+  name: error-ratio
+  namespace: plumbline
+spec:
+  provider:
+    type: prometheus
+    address: http://prometheus.monitoring:9090
+  # Server errors, mismatches and incomplete results as a percentage of the
+  # canary's counted requests. 429 refusals are left out.
+  query: |
+    100 * (sum(rate(plumbline_requests_total{namespace="{{ namespace }}", app="{{ target }}", code=~"5..|409"}[{{ interval }}])) or vector(0))
+    /
+    sum(rate(plumbline_requests_total{namespace="{{ namespace }}", app="{{ target }}", code!="429"}[{{ interval }}]))
+---
+apiVersion: flagger.app/v1beta1
+kind: MetricTemplate
+metadata:
+  name: latency-p95
+  namespace: plumbline
+spec:
+  provider:
+    type: prometheus
+    address: http://prometheus.monitoring:9090
+  query: |
+    1000 * histogram_quantile(0.95,
+      sum by (le) (rate(plumbline_request_duration_seconds_bucket{namespace="{{ namespace }}", app="{{ target }}", result="complete"}[{{ interval }}])))
+---
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: plumbline-api
+  namespace: plumbline
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: plumbline-api
+  progressDeadlineSeconds: 300
+  service:
+    port: 8080
+    targetPort: http
+    gatewayRefs:
+      - name: public
+        namespace: gateway
+  analysis:
+    interval: 30s
+    threshold: 2
+    maxWeight: 50
+    stepWeight: 25
+    metrics:
+      - name: error-ratio
+        templateRef:
+          name: error-ratio
+        thresholdRange:
+          max: 1
+        interval: 1m
+      - name: latency-p95
+        templateRef:
+          name: latency-p95
+        thresholdRange:
+          max: 150
+        interval: 1m
+    webhooks:
+      # Before any user traffic: the whole probe set against the canary.
+      - name: recall-gate
+        type: pre-rollout
+        url: http://plumbline-checker.plumbline:8080/gate/recall
+        timeout: 120s
+        metadata:
+          target: http://plumbline-api-canary.plumbline:8080
+      # At every step: a sample of 50 probe queries.
+      - name: recall-smoke
+        type: rollout
+        url: http://plumbline-checker.plumbline:8080/gate/smoke
+        timeout: 60s
+        metadata:
+          target: http://plumbline-api-canary.plumbline:8080
+---
+# Gateway level limit, per Envoy replica. It sits above the service's own
+# capacity so that the API's admission control decides which requests to
+# refuse; the gateway limit only stops floods.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: plumbline-api
+  namespace: plumbline
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: plumbline-api
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 400
+            unit: Second

@@ -1,0 +1,182 @@
+# Backups and restore verification. A backup counts only once a later
+# restore-verify run has loaded it into the scratch Qdrant and checked it
+# against the probe set.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+  namespace: plumbline
+spec:
+  schedule: "17 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: plumbline-backup
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: plumbline-tools
+              args: [plumbline.jobs, backup]
+              envFrom:
+                - configMapRef:
+                    name: plumbline-storage
+                - secretRef:
+                    name: plumbline-s3-credentials
+              env:
+                - name: PLUMBLINE_INDEX_VERSION
+                  value: 20261128a-me3dc6cb60a80
+                - name: PLUMBLINE_QDRANT_URL
+                  value: http://qdrant.plumbline:6333
+                - name: PLUMBLINE_QDRANT_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: qdrant-api-key
+                      key: api-key
+                - name: PLUMBLINE_PUSHGATEWAY
+                  value: pushgateway.monitoring:9091
+              resources:
+                requests: {cpu: 200m, memory: 512Mi}
+                limits: {memory: 2Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restore-verify
+  namespace: plumbline-scratch
+spec:
+  schedule: "47 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 5400
+      template:
+        metadata:
+          labels:
+            app: plumbline-restore-verify
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: restore-verify
+              image: plumbline-tools
+              args: [plumbline.jobs, restore-verify]
+              envFrom:
+                - configMapRef:
+                    name: plumbline-storage
+                - secretRef:
+                    name: plumbline-s3-credentials
+              env:
+                - name: PLUMBLINE_SCRATCH_QDRANT_URL
+                  value: http://qdrant-scratch.plumbline-scratch:6333
+                - name: PLUMBLINE_PUSHGATEWAY
+                  value: pushgateway.monitoring:9091
+              resources:
+                requests: {cpu: 200m, memory: 512Mi}
+                limits: {memory: 2Gi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+---
+# A single Qdrant peer that holds nothing between runs. Restore verification
+# loads the latest backup here, checks it and deletes it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qdrant-scratch
+  namespace: plumbline-scratch
+  labels:
+    app: qdrant-scratch
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qdrant-scratch
+  template:
+    metadata:
+      labels:
+        app: qdrant-scratch
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: qdrant
+          image: docker.io/qdrant/qdrant:v1.20.2-unprivileged
+          args: [./entrypoint.sh, --uri, "http://qdrant-scratch.plumbline-scratch:6335"]
+          command: []
+          env:
+            - name: QDRANT__CLUSTER__ENABLED
+              value: "true"
+            - name: QDRANT__TELEMETRY_DISABLED
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 6333
+            - name: p2p
+              containerPort: 6335
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+      volumes:
+        - name: storage
+          emptyDir:
+            sizeLimit: 4Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant-scratch
+  namespace: plumbline-scratch
+spec:
+  selector:
+    app: qdrant-scratch
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+    - name: p2p
+      port: 6335
+      targetPort: p2p

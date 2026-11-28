@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plumbline-checker
+  namespace: plumbline
+  labels:
+    app: plumbline-checker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plumbline-checker
+  template:
+    metadata:
+      labels:
+        app: plumbline-checker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: checker
+          image: plumbline-tools
+          args: [plumbline.checker]
+          env:
+            - name: PLUMBLINE_QDRANT_URL
+              value: http://qdrant.plumbline:6333
+            - name: PLUMBLINE_QDRANT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: api-key
+            # The prober goes through the public gateway, so it sees what
+            # users see, canary traffic included.
+            - name: PLUMBLINE_PROBE_TARGET
+              value: http://public-gateway.envoy-gateway-system:80
+            - name: PLUMBLINE_PROBE_RPS
+              value: "4"
+            - name: PLUMBLINE_RECALL_MEAN_MIN
+              value: "0.97"
+            - name: PLUMBLINE_RECALL_QUERY_MIN
+              value: "0.8"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 384Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plumbline-checker
+  namespace: plumbline
+spec:
+  selector:
+    app: plumbline-checker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

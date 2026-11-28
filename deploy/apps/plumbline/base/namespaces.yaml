@@ -1,0 +1,133 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: plumbline
+  labels:
+    plumbline.dev/public: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: plumbline-scratch
+---
+# Ingress is denied unless a policy below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: plumbline
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-ingress
+  namespace: plumbline
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [plumbline-api, plumbline-api-primary]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - podSelector:
+            matchLabels:
+              app: plumbline-checker
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: checker-ingress
+  namespace: plumbline
+spec:
+  podSelector:
+    matchLabels:
+      app: plumbline-checker
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flagger-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qdrant-ingress
+  namespace: plumbline
+spec:
+  podSelector:
+    matchLabels:
+      app: qdrant
+  policyTypes: [Ingress]
+  ingress:
+    # The HTTP API: the search API, the checker, batch jobs and Prometheus.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [plumbline-api, plumbline-api-primary, plumbline-checker, plumbline-backup, plumbline-index-load, plumbline-restore]
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 6333
+    # Peer to peer traffic between Qdrant nodes only. This port has no
+    # authentication of its own.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: qdrant
+      ports:
+        - port: 6335
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: plumbline-scratch
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: scratch-qdrant-ingress
+  namespace: plumbline-scratch
+spec:
+  podSelector:
+    matchLabels:
+      app: qdrant-scratch
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: plumbline-restore-verify
+      ports:
+        - port: 6333
+    - from:
+        - podSelector:
+            matchLabels:
+              app: qdrant-scratch
+      ports:
+        - port: 6335

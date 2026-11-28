@@ -1,0 +1,156 @@
+# Qdrant in distributed mode: three peers, one per node. Collections use
+# custom sharding with two replicas of every shard key, so any one node can
+# be lost without losing a shard key.
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant-headless
+  namespace: plumbline
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+    - name: p2p
+      port: 6335
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  namespace: plumbline
+spec:
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: qdrant
+  namespace: plumbline
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: qdrant
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+  namespace: plumbline
+  labels:
+    app: qdrant
+spec:
+  serviceName: qdrant-headless
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: qdrant
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: qdrant
+          image: docker.io/qdrant/qdrant:v1.20.2-unprivileged
+          command: [/bin/bash, -c]
+          args:
+            - |
+              set -e
+              SELF="http://${HOSTNAME}.qdrant-headless.${POD_NAMESPACE}.svc:6335"
+              if [ "${HOSTNAME##*-}" = "0" ]; then
+                exec ./entrypoint.sh --uri "$SELF"
+              else
+                exec ./entrypoint.sh --bootstrap "http://qdrant-0.qdrant-headless.${POD_NAMESPACE}.svc:6335" --uri "$SELF"
+              fi
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: QDRANT__CLUSTER__ENABLED
+              value: "true"
+            - name: QDRANT__CLUSTER__P2P__PORT
+              value: "6335"
+            - name: QDRANT__TELEMETRY_DISABLED
+              value: "true"
+            - name: QDRANT__STORAGE__STORAGE_PATH
+              value: /qdrant/storage
+            - name: QDRANT__STORAGE__SNAPSHOTS_PATH
+              value: /qdrant/snapshots
+            - name: QDRANT__SERVICE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: api-key
+          ports:
+            - name: http
+              containerPort: 6333
+            - name: grpc
+              containerPort: 6334
+            - name: p2p
+              containerPort: 6335
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+            - name: snapshots
+              mountPath: /qdrant/snapshots
+      volumes:
+        - name: snapshots
+          emptyDir:
+            sizeLimit: 2Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: qdrant
+        resources:
+          requests:
+            storage: 3Gi
