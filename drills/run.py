@@ -575,35 +575,34 @@ def drill_backup_store_down() -> Drill:
     d = Drill(
         "backup-store-down",
         "The backup store is unreachable",
-        "A network policy denying all ingress was applied in the backup store's namespace, so the store could not be "
-        "reached from the cluster. A backup run was started during the outage. The policy was then removed and a "
-        "second backup run started.",
+        "Packets to and from the backup store's pod were dropped on every node with iptables, so the store could "
+        "not be reached. A backup run was started during the outage. The rules were then removed and a second "
+        "backup run started.",
     )
     alerts = AlertWatcher().start()
     traffic = Traffic(rate=10).start()
     steady_state(d, traffic)
-    policy = """
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: drill-deny-all
-  namespace: backup-store
-spec:
-  podSelector: {}
-  policyTypes: [Ingress]
-"""
-    kubectl("apply", "-f", "-", input=policy)
+    ip = kjson("-n", "backup-store", "get", "pods", "-l", "app=seaweedfs")["items"][0]["status"]["podIP"]
+    nodes = sh("kind", "get", "nodes", "--name", "plumbline").split()
+
+    def drop(action: str) -> None:
+        for n in nodes:
+            for chain in ("FORWARD", "OUTPUT", "INPUT"):
+                for flag in ("-d", "-s"):
+                    sh("docker", "exec", n, "iptables", action, chain, flag, ip, "-j", "DROP", check=action == "-I")
+
+    drop("-I")
     t_fault = now()
-    d.event("Backup store cut off by a deny-all network policy")
+    d.event(f"Backup store cut off: packets to and from {ip} dropped on every node")
     ok, took, logs = run_job("plumbline", "backup", "drill-backup-down", timeout=1200)
     d.event(f"Backup job during the outage {'succeeded' if ok else 'failed'} after {took:.0f} s")
     d.metrics["backup during the outage"] = logs.strip().splitlines()[-1][:300] if logs.strip() else ""
     wait_for(lambda: "BackupFailed" in alerts.first_firing, 300, interval=5, what="BackupFailed alert")
     d.event("BackupFailed alert firing")
     d.metrics["during the outage"] = Traffic.summary(traffic.window(t_fault, now()))
-    kubectl("-n", "backup-store", "delete", "networkpolicy", "drill-deny-all")
+    drop("-D")
     t_fix = now()
-    d.event("Network policy removed")
+    d.event("Packet drop rules removed")
     ok2, took2, logs2 = run_job("plumbline", "backup", "drill-backup-up", timeout=1800)
     d.event(f"Backup job after the fix {'succeeded' if ok2 else 'failed'} in {took2:.0f} s")
     cleared = None

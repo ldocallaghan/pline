@@ -28,6 +28,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 GATEWAY = os.environ.get("PLUMBLINE_GATEWAY", "http://127.0.0.1:8080")
 PROM = os.environ.get("PLUMBLINE_PROMETHEUS", "http://127.0.0.1:9090")
 KUBECTL = os.path.join(ROOT, ".tools", "bin", "kubectl")
+os.environ["PATH"] = os.path.join(ROOT, ".tools", "bin") + os.pathsep + os.environ.get("PATH", "")
 PER_QUERY_MIN = 0.8
 CLUSTER = "plumbline"
 
