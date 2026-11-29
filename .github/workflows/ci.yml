@@ -65,7 +65,7 @@ jobs:
       - name: Scan
         run: |
           for img in plumbline-tools:ci plumbline-api:ci; do
-            .tools/bin/trivy image --no-progress --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$img"
+            .tools/bin/trivy image --no-progress --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 "$img"
           done
 
   integration:

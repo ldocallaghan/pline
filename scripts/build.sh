@@ -12,7 +12,8 @@ args=()
 if [ -n "${HTTPS_PROXY:-}" ] && [ -f /root/.ccr/ca-bundle.crt ]; then
   mkdir -p .out
   printf '[global]\nproxy = %s\ncert = /etc/ssl/certs/build-ca.pem\n' "$HTTPS_PROXY" > .out/pip.conf
-  args+=(--network host --secret id=pipconf,src=.out/pip.conf --secret id=ca,src=/root/.ccr/ca-bundle.crt)
+  printf 'Acquire::https::Proxy "%s";\nAcquire::https::CAInfo "/usr/local/share/ca-certificates/build-ca.crt";\n' "$HTTPS_PROXY" > .out/apt.conf
+  args+=(--network host --secret id=pipconf,src=.out/pip.conf --secret id=aptconf,src=.out/apt.conf --secret id=ca,src=/root/.ccr/ca-bundle.crt)
 fi
 scripts/pull.sh docker.io/library/python:3.13-slim >/dev/null
 for m in $MODELS; do

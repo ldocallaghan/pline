@@ -1,0 +1,10 @@
+# Findings accepted for a limited time, each with its reason.
+vulnerabilities:
+  - id: CVE-2026-124851
+    paths: []
+    statement: >-
+      libzstd1 in the Debian 13 base layer. The trivy database lists
+      1.5.7+dfsg-1+deb13u1 as fixed, but the Debian archive did not offer it on
+      29 November 2026; the image build runs apt-get upgrade, so the fix arrives
+      with the first build after Debian publishes it.
+    expired_at: 2026-12-31
