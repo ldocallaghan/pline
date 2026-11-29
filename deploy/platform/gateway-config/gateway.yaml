@@ -14,6 +14,16 @@ spec:
     kubernetes:
       envoyDeployment:
         replicas: 2
+        # Envoy runs on the control plane node, which is the edge node on the
+        # real cluster: traffic enters there, and the loss of a worker does
+        # not take a gateway pod with it (found in the node loss drill).
+        pod:
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
         container:
           # The Envoy Gateway v1.10.0 default, pinned here by tag.
           image: docker.io/envoyproxy/envoy:distroless-v1.40.2
