@@ -157,7 +157,9 @@ async def run_gate(
     # The gate needs the ground truth for the index version the canary
     # serves, so it asks once and reads that version from the answer.
     first_text = (await gt.any_queries() or [ProbeQuery("x", "neural networks", [], [])])[0].text
-    first = await ask(http, target, first_text, gate=True)
+    # The gate keeps within the canary's admission limits: it retries 429
+    # answers after their Retry-After time.
+    first = await ask(http, target, first_text, retries=10, gate=True)
     if first.status != 200:
         return False, {"reason": f"canary answered {first.status} {first.result}"}
     entry = await gt.get(first.index_version)
@@ -170,7 +172,7 @@ async def run_gate(
 
     async def one(q: ProbeQuery) -> tuple[ProbeQuery, Observation]:
         async with sem:
-            return q, await ask(http, target, q.text, gate=True)
+            return q, await ask(http, target, q.text, retries=10, gate=True)
 
     results = await asyncio.gather(*(one(q) for q in queries))
     recalls: list[float] = []

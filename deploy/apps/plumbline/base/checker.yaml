@@ -46,6 +46,9 @@ spec:
               value: "0.97"
             - name: PLUMBLINE_RECALL_QUERY_MIN
               value: "0.8"
+            # Two canary pods admit one search each.
+            - name: PLUMBLINE_GATE_CONCURRENCY
+              value: "2"
           ports:
             - name: http
               containerPort: 8080
