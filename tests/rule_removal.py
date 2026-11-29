@@ -95,8 +95,8 @@ REMOVALS = [
         "6. A backup counts only when it has been restored",
         "restore verification records success whatever the recall",
         "plumbline/jobs.py",
-        "        if ok:\n            values[\"plumbline_restore_last_success_timestamp_seconds\"]",
-        "        if True:\n            values[\"plumbline_restore_last_success_timestamp_seconds\"]",
+        '        if ok:\n            values["plumbline_restore_last_success_timestamp_seconds"]',
+        '        if True:\n            values["plumbline_restore_last_success_timestamp_seconds"]',
     ),
 ]
 
