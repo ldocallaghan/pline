@@ -103,6 +103,14 @@ spec:
         app: kube-state-metrics
     spec:
       serviceAccountName: kube-state-metrics
+      # Monitoring runs on the control plane node, so the loss of a worker
+      # does not take alerting with it (found in the node loss drill).
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -233,6 +241,14 @@ spec:
         app: pushgateway
     spec:
       serviceAccountName: pushgateway
+      # Monitoring runs on the control plane node, so the loss of a worker
+      # does not take alerting with it (found in the node loss drill).
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

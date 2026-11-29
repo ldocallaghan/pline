@@ -37,6 +37,14 @@ spec:
         app: alertmanager
     spec:
       serviceAccountName: alertmanager
+      # Monitoring runs on the control plane node, so the loss of a worker
+      # does not take alerting with it (found in the node loss drill).
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

@@ -218,3 +218,25 @@ spec:
         - limit:
             requests: 400
             unit: Second
+  # Added after the node loss drill: requests sent to a pod on a lost node
+  # failed until the pod's endpoint was withdrawn. A search has no side
+  # effects, so a request that never reached a pod is retried on another.
+  retry:
+    numRetries: 2
+    perRetry:
+      timeout: 2s
+      backOff: {baseInterval: 25ms, maxInterval: 250ms}
+    retryOn:
+      triggers: [connect-failure, reset-before-request, refused-stream]
+  # Pods that fail to accept connections are taken out of rotation for 30 s.
+  # Status codes from the API (503 incomplete, 429) do not count: they are
+  # answers, and every pod would give the same one.
+  healthCheck:
+    passive:
+      splitExternalLocalOriginErrors: true
+      consecutiveLocalOriginFailures: 2
+      consecutive5XxErrors: 1000
+      consecutiveGatewayErrors: 1000
+      interval: 5s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50

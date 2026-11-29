@@ -194,6 +194,14 @@ spec:
         prometheus.io/scrape: "false"
     spec:
       serviceAccountName: prometheus
+      # Monitoring runs on the control plane node, so the loss of a worker
+      # does not take alerting with it (found in the node loss drill).
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
