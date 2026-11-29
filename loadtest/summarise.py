@@ -13,7 +13,7 @@ import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MARK = "<!-- generated table: edit loadtest/summarise.py, not this table -->"
+MARK = "<!-- generated table: change loadtest/summarise.py and run it again -->"
 
 
 def count(m: dict, name: str) -> int:

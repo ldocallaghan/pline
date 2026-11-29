@@ -1,6 +1,6 @@
 # Load test results
 
-<!-- generated table: edit loadtest/summarise.py, not this table -->
+<!-- generated table: change loadtest/summarise.py and run it again -->
 
 Machine: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880. k6 ran on the same machine as the cluster.
 
