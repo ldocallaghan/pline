@@ -10,7 +10,7 @@ resources:
 images:
   - name: plumbline-api
     newName: localhost:5001/plumbline-api
-    newTag: 0.1.0-minilm-l6-v2
+    newTag: 0.1.1-minilm-l6-v2
   - name: plumbline-tools
     newName: localhost:5001/plumbline-tools
-    newTag: 0.1.0
+    newTag: 0.1.1
