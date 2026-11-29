@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 0
       - run: scripts/tools.sh
       - name: Scan the full history
-        run: .tools/bin/gitleaks git --redact --no-banner --log-opts="--all" .
+        run: .tools/bin/gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="--all" .
 
   images:
     runs-on: ubuntu-24.04

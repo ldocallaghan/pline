@@ -1,0 +1,8 @@
+# Default gitleaks rules, with one path allowed: the file of published
+# sha256 hashes of the model files, which the generic key rule matches.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "sha256 hashes of public model files"
+paths = ['''^pipeline/model_hashes\.json$''']
