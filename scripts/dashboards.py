@@ -161,7 +161,7 @@ def service() -> Board:
     )
     b.stat(
         "Model and index match",
-        "min(plumbline_model_index_match)",
+        "min(plumbline_model_index_match{app=~\"plumbline-api|plumbline-api-primary\"})",
         desc="1 when every pod's model fingerprint equals its index's model fingerprint.",
         thresholds=[{"color": RED, "value": None}, {"color": GREEN, "value": 1}],
     )
@@ -189,8 +189,8 @@ def service() -> Board:
     b.ts(
         "Probe recall@10",
         [
-            ("sum(rate(plumbline_probe_recall_sum[5m])) / sum(rate(plumbline_probe_recall_count[5m]))", "complete responses"),
-            ("sum(rate(plumbline_probe_degraded_recall_sum[5m])) / sum(rate(plumbline_probe_degraded_count[5m]))", "degraded responses"),
+            ("sum(rate(plumbline_probe_recall_sum_total[5m])) / sum(rate(plumbline_probe_recall_count_total[5m]))", "complete responses"),
+            ("sum(rate(plumbline_probe_degraded_recall_sum_total[5m])) / sum(rate(plumbline_probe_degraded_count_total[5m]))", "degraded responses"),
         ],
         unit="percentunit",
         minv=0,

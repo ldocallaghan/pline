@@ -32,7 +32,7 @@ data:
           - record: plumbline:refused_ratio:rate5m
             expr: (sum(rate(plumbline_requests_total{code="429"}[5m])) or vector(0)) / sum(rate(plumbline_requests_total[5m]))
           - record: plumbline:probe_recall:mean15m
-            expr: sum(increase(plumbline_probe_recall_sum[15m])) / sum(increase(plumbline_probe_recall_count[15m]))
+            expr: sum(increase(plumbline_probe_recall_sum_total[15m])) / sum(increase(plumbline_probe_recall_count_total[15m]))
 
   alerts.yaml: |
     groups:
@@ -85,7 +85,7 @@ data:
               summary: "Mean probe recall over 15 minutes is {{ $value }}, below 0.97."
               runbook_url: RUNBOOK.md#plumblineproberecalllow
           - alert: PlumblineModelIndexMismatch
-            expr: min(plumbline_model_index_match) == 0
+            expr: min(plumbline_model_index_match{app=~"plumbline-api|plumbline-api-primary"}) == 0
             for: 30s
             labels: {severity: critical}
             annotations:

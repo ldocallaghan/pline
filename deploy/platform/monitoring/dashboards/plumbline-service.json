@@ -363,7 +363,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "min(plumbline_model_index_match)",
+     "expr": "min(plumbline_model_index_match{app=~\"plumbline-api|plumbline-api-primary\"})",
      "instant": true,
      "legendFormat": "",
      "refId": "A"
@@ -721,7 +721,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(rate(plumbline_probe_recall_sum[5m])) / sum(rate(plumbline_probe_recall_count[5m]))",
+     "expr": "sum(rate(plumbline_probe_recall_sum_total[5m])) / sum(rate(plumbline_probe_recall_count_total[5m]))",
      "legendFormat": "complete responses",
      "refId": "A"
     },
@@ -730,7 +730,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(rate(plumbline_probe_degraded_recall_sum[5m])) / sum(rate(plumbline_probe_degraded_count[5m]))",
+     "expr": "sum(rate(plumbline_probe_degraded_recall_sum_total[5m])) / sum(rate(plumbline_probe_degraded_count_total[5m]))",
      "legendFormat": "degraded responses",
      "refId": "B"
     }
