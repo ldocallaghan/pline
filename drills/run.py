@@ -318,13 +318,14 @@ def drill_bad_release() -> Drill:
         "search (drills/patches/slow.patch). Both images were built straight from the patched source, without CI, "
         "to test the promotion checks on their own.",
     )
-    _release_drill(
-        d, "0.1.0-bad-ranking", lambda: build_variant("0.1.0-bad-ranking", "bad-ranking.patch"), "recall-gate"
-    )
+    version = current_tag("plumbline-tools")
+    tag_a = f"{version}-bad-ranking"
+    tag_b = f"{version}-slow"
+    _release_drill(d, tag_a, lambda: build_variant(tag_a, "bad-ranking.patch"), "recall-gate")
     d.event("Release A finished; starting release B")
     d2 = Drill("bad-release-b", "", "")
     d2.start = d.start
-    _, alerts = _release_drill(d2, "0.1.0-slow", lambda: build_variant("0.1.0-slow", "slow.patch"), "latency-p95")
+    _, alerts = _release_drill(d2, tag_b, lambda: build_variant(tag_b, "slow.patch"), "latency-p95")
     d.events += d2.events
     d.checks += [type(c)(f"release B: {c.name}", c.passed, c.detail) for c in d2.checks]
     d.metrics = {"release A": dict(d.metrics), "release B": d2.metrics}
