@@ -51,7 +51,10 @@ def test_backup_job_serves_the_same_index_as_the_api():
     api = find("Deployment", "plumbline-api")
     job = find("CronJob", "backup")
     api_env = {e["name"]: e.get("value") for e in api["spec"]["template"]["spec"]["containers"][0]["env"]}
-    job_env = {e["name"]: e.get("value") for e in job["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["env"]}
+    job_env = {
+        e["name"]: e.get("value")
+        for e in job["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["env"]
+    }
     assert api_env["PLUMBLINE_INDEX_VERSION"] == job_env["PLUMBLINE_INDEX_VERSION"]
 
 

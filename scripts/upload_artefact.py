@@ -1,6 +1,6 @@
 """Upload a local artefact directory to the artefact bucket.
 
-    python scripts/upload_artefact.py data/artefacts/<version> <version>
+python scripts/upload_artefact.py data/artefacts/<version> <version>
 """
 
 import os

@@ -26,7 +26,6 @@ from drills.lib import (
     kjson,
     kubectl,
     now,
-    prom_value,
     qdrant_pods,
     sh,
     steady_state,
@@ -41,8 +40,22 @@ LOCAL_KUSTOMIZATION = "deploy/apps/plumbline/local/kustomization.yaml"
 
 def reconcile() -> None:
     stamp = str(time.time())
-    kubectl("-n", "flux-system", "annotate", "--overwrite", "gitrepository/plumbline", f"reconcile.fluxcd.io/requestedAt={stamp}")
-    kubectl("-n", "flux-system", "annotate", "--overwrite", "kustomization/plumbline", f"reconcile.fluxcd.io/requestedAt={stamp}")
+    kubectl(
+        "-n",
+        "flux-system",
+        "annotate",
+        "--overwrite",
+        "gitrepository/plumbline",
+        f"reconcile.fluxcd.io/requestedAt={stamp}",
+    )
+    kubectl(
+        "-n",
+        "flux-system",
+        "annotate",
+        "--overwrite",
+        "kustomization/plumbline",
+        f"reconcile.fluxcd.io/requestedAt={stamp}",
+    )
 
 
 def push_release(change: dict[str, str], message: str) -> str:
@@ -105,10 +118,25 @@ def build_variant(tag: str, patch: str | None, model: str = "minilm-l6-v2") -> s
             os.symlink(os.path.join(ROOT, "data", "models", m), os.path.join(tmp, "data", "models", m))
         args = ["docker", "build", "-q", "--target", "api", "--build-arg", f"MODEL={model}", "-t", image]
         if os.environ.get("HTTPS_PROXY") and os.path.exists(os.path.join(ROOT, ".out", "pip.conf")):
-            args += ["--network", "host", "--secret", f"id=pipconf,src={ROOT}/.out/pip.conf", "--secret", "id=ca,src=/root/.ccr/ca-bundle.crt"]
+            args += [
+                "--network",
+                "host",
+                "--secret",
+                f"id=pipconf,src={ROOT}/.out/pip.conf",
+                "--secret",
+                "id=ca,src=/root/.ccr/ca-bundle.crt",
+            ]
         # Build context with model files copied (symlinks are not followed).
         ctx = tempfile.mkdtemp(prefix="ctx-")
-        sh("cp", "-r", os.path.join(tmp, "plumbline"), os.path.join(tmp, "requirements.txt"), os.path.join(tmp, "Dockerfile"), os.path.join(tmp, ".dockerignore"), ctx)
+        sh(
+            "cp",
+            "-r",
+            os.path.join(tmp, "plumbline"),
+            os.path.join(tmp, "requirements.txt"),
+            os.path.join(tmp, "Dockerfile"),
+            os.path.join(tmp, ".dockerignore"),
+            ctx,
+        )
         os.makedirs(os.path.join(ctx, "data", "models"))
         sh("cp", "-r", os.path.join(ROOT, "data", "models", model), os.path.join(ctx, "data", "models", model))
         sh(*args, ctx, timeout=1800)
@@ -183,7 +211,10 @@ def drill_node_loss() -> Drill:
     alerts = AlertWatcher().start()
     traffic = Traffic(rate=10).start()
     steady_state(d, traffic)
-    api_nodes = {p["spec"]["nodeName"] for p in kjson("-n", "plumbline", "get", "pods", "-l", "app=plumbline-api-primary")["items"]}
+    api_nodes = {
+        p["spec"]["nodeName"]
+        for p in kjson("-n", "plumbline", "get", "pods", "-l", "app=plumbline-api-primary")["items"]
+    }
     qnodes = qdrant_pods()
     candidates = [n for n in qnodes.values() if n in api_nodes] or list(qnodes.values())
     node = sorted(candidates)[0]
@@ -199,7 +230,11 @@ def drill_node_loss() -> Drill:
     d.event(f"Node {node} started again")
     # The loop-mounted Qdrant disk does not survive a node restart.
     sh(
-        "docker", "exec", node, "sh", "-c",
+        "docker",
+        "exec",
+        node,
+        "sh",
+        "-c",
         "mountpoint -q /mnt/plumbline-qdrant || mount -o loop /var/plumbline-qdrant.img /mnt/plumbline-qdrant",
     )
     d.event("Qdrant disk mounted again on the node")
@@ -281,7 +316,9 @@ def drill_bad_release() -> Drill:
         "search (drills/patches/slow.patch). Both images were built straight from the patched source, without CI, "
         "to test the promotion checks on their own.",
     )
-    _release_drill(d, "0.1.0-bad-ranking", lambda: build_variant("0.1.0-bad-ranking", "bad-ranking.patch"), "recall-gate")
+    _release_drill(
+        d, "0.1.0-bad-ranking", lambda: build_variant("0.1.0-bad-ranking", "bad-ranking.patch"), "recall-gate"
+    )
     d.event("Release A finished; starting release B")
     d2 = Drill("bad-release-b", "", "")
     d2.start = d.start
@@ -320,7 +357,14 @@ def drill_disk_full() -> Drill:
     pod = sorted(pods)[1]
     node = pods[pod]
     d.metrics["node"] = node
-    sh("docker", "exec", node, "sh", "-c", "fallocate -l $(( $(df --output=avail -B1 /mnt/plumbline-qdrant | tail -1) )) /mnt/plumbline-qdrant/drill-fill || true")
+    sh(
+        "docker",
+        "exec",
+        node,
+        "sh",
+        "-c",
+        "fallocate -l $(( $(df --output=avail -B1 /mnt/plumbline-qdrant | tail -1) )) /mnt/plumbline-qdrant/drill-fill || true",
+    )
     free = sh("docker", "exec", node, "df", "-B1", "--output=avail", "/mnt/plumbline-qdrant").split()[-1]
     t_fault = now()
     d.event(f"Qdrant disk on {node} filled; {free} bytes free")
@@ -335,7 +379,10 @@ def drill_disk_full() -> Drill:
     d.metrics["write during the fault"] = write
     time.sleep(120)
     d.metrics["during the fault"] = Traffic.summary(traffic.window(t_fault, now()))
-    restarts = {p["metadata"]["name"]: p["status"]["containerStatuses"][0]["restartCount"] for p in kjson("-n", "plumbline", "get", "pods", "-l", "app=qdrant")["items"]}
+    restarts = {
+        p["metadata"]["name"]: p["status"]["containerStatuses"][0]["restartCount"]
+        for p in kjson("-n", "plumbline", "get", "pods", "-l", "app=qdrant")["items"]
+    }
     d.metrics["Qdrant restarts during the fault"] = restarts
     t_fix = now()
     sh("docker", "exec", node, "rm", "-f", "/mnt/plumbline-qdrant/drill-fill")
@@ -425,9 +472,13 @@ spec:
     kubectl("apply", "-f", "-", input=manifest)
     d.event("Restore job started")
     wait_for(
-        lambda: bool(kjson("-n", "plumbline", "get", "job", job).get("status", {}).get("succeeded")
-                     or kjson("-n", "plumbline", "get", "job", job).get("status", {}).get("failed")),
-        3600, interval=5, what="restore job",
+        lambda: bool(
+            kjson("-n", "plumbline", "get", "job", job).get("status", {}).get("succeeded")
+            or kjson("-n", "plumbline", "get", "job", job).get("status", {}).get("failed")
+        ),
+        3600,
+        interval=5,
+        what="restore job",
     )
     rlogs = kubectl("-n", "plumbline", "logs", f"job/{job}", "--tail=3", check=False)
     rok = bool(kjson("-n", "plumbline", "get", "job", job).get("status", {}).get("succeeded"))
@@ -472,9 +523,14 @@ def drill_overload() -> Drill:
     steady_state(d, traffic)
     t0 = now()
     d.event(f"k6 started at {rate} requests a second")
-    out = subprocess.run([os.path.join(ROOT, "loadtest", "run.sh"), "overload", str(rate), "3m"], capture_output=True, text=True, cwd=ROOT)
+    out = subprocess.run(
+        [os.path.join(ROOT, "loadtest", "run.sh"), "overload", str(rate), "3m"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
     d.event("k6 finished")
-    k6 = json.loads(out.stdout[out.stdout.index("{"):]) if "{" in out.stdout else {"error": out.stderr[-500:]}
+    k6 = json.loads(out.stdout[out.stdout.index("{") :]) if "{" in out.stdout else {"error": out.stderr[-500:]}
     d.metrics["k6"] = k6
     s_during = Traffic.summary(traffic.window(t0, now()))
     d.metrics["drill traffic during overload"] = s_during
@@ -482,18 +538,24 @@ def drill_overload() -> Drill:
     rec = recovered_after(traffic, t_end, timeout=300, hold=20)
     traffic.stop()
     alerts.stop()
-    s = common_checks(d, traffic)
-    lat = (k6.get("complete_latency_ms") or {})
+    d.metrics["drill traffic, whole run"] = common_checks(d, traffic)
+    lat = k6.get("complete_latency_ms") or {}
     total = sum(k6.get(k, 0) for k in ("complete", "degraded", "refused_429", "unavailable_503", "errors"))
     d.metrics["time to recover after the load stopped (s)"] = round(rec - t_end, 1) if rec else None
-    d.check("excess requests were refused with 429", k6.get("refused_429", 0) > 0, f"{k6.get('refused_429')} of {total}")
-    d.check("accepted requests kept p95 at or below 150 ms", (lat.get("p(95)") or 1e9) <= 150, f"p95 {lat.get('p(95)')} ms")
+    d.check(
+        "excess requests were refused with 429", k6.get("refused_429", 0) > 0, f"{k6.get('refused_429')} of {total}"
+    )
+    d.check(
+        "accepted requests kept p95 at or below 150 ms", (lat.get("p(95)") or 1e9) <= 150, f"p95 {lat.get('p(95)')} ms"
+    )
     d.check(
         "server errors and incomplete results at most 1% of requests",
         total > 0 and (k6.get("errors", 0) + k6.get("unavailable_503", 0)) / total <= 0.01,
         f"{k6.get('errors')} errors, {k6.get('unavailable_503')} 503 of {total}",
     )
-    d.check("every 429 carried Retry-After", all(o.retry_after for o in traffic.obs if o.status == 429), "drill traffic")
+    d.check(
+        "every 429 carried Retry-After", all(o.retry_after for o in traffic.obs if o.status == 429), "drill traffic"
+    )
     d.check("service recovered after the load stopped", rec is not None, "")
     return d, alerts
 

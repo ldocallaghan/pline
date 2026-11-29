@@ -62,7 +62,9 @@ def summarise(runs: list[dict]) -> dict:
     }
 
 
-def buckets(runs: list[dict], end: dt.datetime, count: int, width: dt.timedelta) -> list[tuple[dt.datetime, dict | None]]:
+def buckets(
+    runs: list[dict], end: dt.datetime, count: int, width: dt.timedelta
+) -> list[tuple[dt.datetime, dict | None]]:
     out = []
     start = end - count * width
     for i in range(count):
@@ -93,7 +95,11 @@ def colour(kind: str, s: dict | None) -> str:
         return "gap" if v is None else ("ok" if v >= AVAILABILITY_OBJECTIVE else "warn" if v >= 0.95 else "bad")
     if kind == "latency":
         v = s["p95_ms"]
-        return "gap" if v is None else ("ok" if v <= LATENCY_OBJECTIVE_MS else "warn" if v <= 2 * LATENCY_OBJECTIVE_MS else "bad")
+        return (
+            "gap"
+            if v is None
+            else ("ok" if v <= LATENCY_OBJECTIVE_MS else "warn" if v <= 2 * LATENCY_OBJECTIVE_MS else "bad")
+        )
     v = s["recall"]
     if v is None:
         return "gap"
@@ -205,8 +211,8 @@ def page(runs: list[dict], now: dt.datetime, title: str) -> str:
 <body><main>
 <h1>{html.escape(title)}</h1>
 <p>{html.escape(state)}</p>
-<p>A probe outside the cluster sends {last['sent'] if last else 20} search queries every five minutes. Each complete answer is scored against exact nearest neighbours for the index version it names. Where the probe has no data, the bar is grey.</p>
-<div class="now">{''.join(f'<div class="card"><div class="k">{html.escape(k)}</div><div class="v">{html.escape(v)}</div></div>' for k, v in cards)}</div>
+<p>A probe outside the cluster sends {last["sent"] if last else 20} search queries every five minutes. Each complete answer is scored against exact nearest neighbours for the index version it names. Where the probe has no data, the bar is grey.</p>
+<div class="now">{"".join(f'<div class="card"><div class="k">{html.escape(k)}</div><div class="v">{html.escape(v)}</div></div>' for k, v in cards)}</div>
 <h2>Last 7 days, by hour</h2>
 {strip("Availability (objective 99.5%)", "availability", hourly, "%Y-%m-%d %H:00")}
 {strip("p95 latency (objective 150 ms)", "latency", hourly, "%Y-%m-%d %H:00")}
@@ -220,7 +226,7 @@ def page(runs: list[dict], now: dt.datetime, title: str) -> str:
 <div class="axis"><span>{daily[0][0].strftime("%d %b %Y")}</span><span>today</span></div>
 <h2>Recent probe runs</h2>
 <div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Complete</th><th>Degraded</th><th>Status codes</th><th>p95</th><th>Recall@10</th><th>Index version</th></tr></thead>
-<tbody>{''.join(rows) or '<tr><td colspan="7">No runs.</td></tr>'}</tbody></table></div>
+<tbody>{"".join(rows) or '<tr><td colspan="7">No runs.</td></tr>'}</tbody></table></div>
 <h2>Definitions</h2>
 <p>Availability: the share of probe requests answered with status 200 and a complete result. Degraded answers, refusals and errors count against it.</p>
 <p>Latency: the 95th percentile of the time to a status 200 answer, measured by the probe, so it includes the network path.</p>

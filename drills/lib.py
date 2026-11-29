@@ -148,7 +148,9 @@ class Traffic:
 
     def _one(self, text: str, allow_degraded: bool) -> None:
         body = json.dumps({"q": text, "k": 10, "allow_degraded": allow_degraded}).encode()
-        req = urllib.request.Request(f"{GATEWAY}/v1/search", data=body, method="POST", headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(
+            f"{GATEWAY}/v1/search", data=body, method="POST", headers={"Content-Type": "application/json"}
+        )
         t0 = now()
         status, payload, retry_after = 0, {}, None
         try:
@@ -172,7 +174,17 @@ class Traffic:
             gt = self._gt_for(version)
             if gt and text in gt:
                 recall = recall_at_k([int(h["id"]) for h in payload.get("hits", [])], gt[text], 10)
-        o = Obs(t0, status, result or "", lat, recall, allow_degraded, version, payload.get("missing_shards", []) or [], retry_after)
+        o = Obs(
+            t0,
+            status,
+            result or "",
+            lat,
+            recall,
+            allow_degraded,
+            version,
+            payload.get("missing_shards", []) or [],
+            retry_after,
+        )
         with self._lock:
             self.obs.append(o)
 
@@ -220,7 +232,11 @@ class Traffic:
             "complete_recall_mean": round(sum(scored) / len(scored), 4) if scored else None,
             "complete_recall_min": round(min(scored), 4) if scored else None,
             "complete_below_threshold": sum(1 for r in scored if r < PER_QUERY_MIN),
-            "degraded_recall_mean": round(sum(o.recall for o in degraded if o.recall is not None) / max(1, sum(1 for o in degraded if o.recall is not None)), 4)
+            "degraded_recall_mean": round(
+                sum(o.recall for o in degraded if o.recall is not None)
+                / max(1, sum(1 for o in degraded if o.recall is not None)),
+                4,
+            )
             if degraded
             else None,
             "complete_p50_ms": round(lats[len(lats) // 2], 1) if lats else None,
@@ -343,8 +359,12 @@ class Drill:
             "events": [{"t": iso(t), "offset_s": round(t - self.start, 1), "text": e} for t, e in self.events],
             "alerts": {
                 "baseline": sorted(alerts.baseline) if alerts else [],
-                "first_firing": {k: round(v - self.start, 1) for k, v in sorted(alerts.first_firing.items())} if alerts else {},
-                "first_pending": {k: round(v - self.start, 1) for k, v in sorted(alerts.first_pending.items())} if alerts else {},
+                "first_firing": {k: round(v - self.start, 1) for k, v in sorted(alerts.first_firing.items())}
+                if alerts
+                else {},
+                "first_pending": {k: round(v - self.start, 1) for k, v in sorted(alerts.first_pending.items())}
+                if alerts
+                else {},
             },
             "metrics": self.metrics,
             "checks": [c.__dict__ for c in self.checks],
