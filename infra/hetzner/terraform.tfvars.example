@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (ignored by git) and fill in.
+# The API token and the state passphrase go in environment variables:
+#   export TF_VAR_hcloud_token=...
+#   export TF_VAR_state_passphrase=...
+location       = "nbg1"
+server_type    = "cx23"
+admin_cidrs    = ["203.0.113.7/32"]
+ssh_public_key = "ssh-ed25519 AAAA... you@laptop"

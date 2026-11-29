@@ -1,0 +1,44 @@
+#cloud-config
+# Data node: k3s agent with no public address. Its default route goes to
+# the network gateway, which forwards to the edge node for NAT.
+users:
+  - name: admin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-plumbline.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+  - path: /etc/systemd/resolved.conf.d/plumbline.conf
+    content: |
+      [Resolve]
+      DNS=185.12.64.1 185.12.64.2
+
+bootcmd:
+  - for i in $(seq 60); do ip -o -4 addr show | grep -q '${private_ip}/' && break; sleep 2; done
+  - ip route replace default via ${gateway_ip}
+
+runcmd:
+  - systemctl restart systemd-resolved
+  - systemctl restart ssh
+  - |
+    IFACE=$(ip -o -4 addr show | awk '/${private_ip}\// {print $2}')
+    # Make the default route persistent across reboots.
+    cat > /etc/systemd/network/90-plumbline-default.network <<NET
+    [Match]
+    Name=$IFACE
+    [Route]
+    Gateway=${gateway_ip}
+    GatewayOnLink=yes
+    NET
+    for i in $(seq 60); do curl -s -m 5 -o /dev/null https://get.k3s.io && break; sleep 5; done
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' K3S_TOKEN='${k3s_token}' K3S_URL='https://${server_ip}:6443' sh -s - agent \
+      --node-ip=${private_ip} --flannel-iface="$IFACE" --node-label=plumbline.dev/role=data

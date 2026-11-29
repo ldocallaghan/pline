@@ -1,0 +1,50 @@
+#cloud-config
+# Edge node: k3s server, the only node with public addresses, and NAT for
+# the private network.
+users:
+  - name: admin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+ssh_pwauth: false
+disable_root: true
+package_update: true
+packages: [nftables]
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-plumbline.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+  - path: /etc/sysctl.d/90-plumbline.conf
+    content: |
+      net.ipv4.ip_forward = 1
+  # Masquerade traffic from the private network leaving by the public
+  # interface. k3s keeps its own tables; this table touches only NAT.
+  - path: /etc/nftables.d/plumbline-nat.nft
+    content: |
+      table ip plumbline_nat {
+        chain postrouting {
+          type nat hook postrouting priority 100; policy accept;
+          ip saddr ${network_cidr} oifname "eth0" masquerade
+        }
+      }
+
+runcmd:
+  - sysctl --system
+  - nft -f /etc/nftables.d/plumbline-nat.nft
+  - echo 'include "/etc/nftables.d/*.nft"' >> /etc/nftables.conf
+  - systemctl enable nftables
+  - systemctl restart ssh
+  - |
+    for i in $(seq 60); do ip -o -4 addr show | grep -q '${private_ip}/' && break; sleep 2; done
+    IFACE=$(ip -o -4 addr show | awk '/${private_ip}\// {print $2}')
+    PUBLIC_IP=$(curl -s http://169.254.169.254/hetzner/v1/metadata/public-ipv4)
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' K3S_TOKEN='${k3s_token}' sh -s - server \
+      --node-ip=${private_ip} --advertise-address=${private_ip} --flannel-iface="$IFACE" \
+      --tls-san="$PUBLIC_IP" --disable=traefik --secrets-encryption --write-kubeconfig-mode=600 \
+      --node-label=plumbline.dev/role=edge --node-label=svccontroller.k3s.cattle.io/enablelb=true \
+      --kube-apiserver-arg=anonymous-auth=false
