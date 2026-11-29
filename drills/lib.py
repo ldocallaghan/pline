@@ -249,7 +249,11 @@ class Traffic:
         """First time after `after` from which every strict request for
         `hold_s` seconds was answered 200 complete."""
         with self._lock:
-            strict = sorted((o for o in self.obs if o.t >= after and not o.allow_degraded), key=lambda o: o.t)
+            # 429 refusals are admission control at work; they neither break
+            # nor count towards the run of complete answers.
+            strict = sorted(
+                (o for o in self.obs if o.t >= after and not o.allow_degraded and o.status != 429), key=lambda o: o.t
+            )
         start = None
         for o in strict:
             ok = o.status == 200 and o.result == "complete"
