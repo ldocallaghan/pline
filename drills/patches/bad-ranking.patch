@@ -1,0 +1,14 @@
+diff --git a/plumbline/search.py b/plumbline/search.py
+index 9fb8580..9422f1c 100644
+--- a/plumbline/search.py
++++ b/plumbline/search.py
+@@ -54,7 +54,8 @@ def merge(per_shard: list[list[Hit]], k: int) -> list[Hit]:
+             if cur is None or h.score > cur.score:
+                 best[h.point_id] = h
+     ordered = sorted(best.values(), key=lambda h: (-h.score, h.point_id))
+-    return ordered[:k]
++    # Skip the query's own passage when it is in the corpus.
++    return ordered[1 : k + 1]
+ 
+ 
+ class ShardVerifier:
