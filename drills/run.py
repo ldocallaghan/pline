@@ -132,7 +132,7 @@ def build_variant(tag: str, patch: str | None, model: str = "minilm-l6-v2") -> s
             "cp",
             "-r",
             os.path.join(tmp, "plumbline"),
-            os.path.join(tmp, "requirements.txt"),
+            os.path.join(tmp, "requirements.lock"),
             os.path.join(tmp, "Dockerfile"),
             os.path.join(tmp, ".dockerignore"),
             ctx,
