@@ -149,6 +149,7 @@ scripts/push-local.sh
 kubectl apply -f deploy/flux/local-source.yaml >/dev/null
 echo "waiting for Flux to apply the platform (this takes a few minutes)"
 for ks in gateway flagger monitoring backup-store gateway-config; do
+  until kubectl -n flux-system get kustomization "$ks" >/dev/null 2>&1; do sleep 3; done
   kubectl -n flux-system wait kustomization/"$ks" --for=condition=Ready --timeout=15m
 done
 
