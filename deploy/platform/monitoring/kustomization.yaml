@@ -7,6 +7,7 @@ resources:
   - alertmanager.yaml
   - exporters.yaml
   - grafana.yaml
+  - network-policies.yaml
 configMapGenerator:
   - name: grafana-dashboards
     namespace: monitoring

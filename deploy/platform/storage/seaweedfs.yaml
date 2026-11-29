@@ -24,6 +24,10 @@ metadata:
   namespace: backup-store
   labels:
     app: seaweedfs
+  annotations:
+    ignore-check.kube-linter.io/no-rolling-update-strategy: "The data volume is ReadWriteOnce; two pods cannot mount it at once."
+    ignore-check.kube-linter.io/run-as-non-root: "Local stand-in for an off-cluster store; the image runs as root and holds no production data."
+    ignore-check.kube-linter.io/no-read-only-root-fs: "Local stand-in for an off-cluster store; the image writes outside its data volume."
 spec:
   replicas: 1
   strategy:
@@ -36,6 +40,8 @@ spec:
       labels:
         app: seaweedfs
     spec:
+      serviceAccountName: seaweedfs
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -83,11 +89,37 @@ metadata:
   name: s3
   namespace: backup-store
 spec:
-  type: NodePort
   selector:
     app: seaweedfs
   ports:
     - name: s3
       port: 8333
       targetPort: s3
-      nodePort: 30333
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: seaweedfs
+  namespace: backup-store
+automountServiceAccountToken: false
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: s3-from-plumbline
+  namespace: backup-store
+spec:
+  podSelector:
+    matchLabels:
+      app: seaweedfs
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: plumbline
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: plumbline-scratch
+      ports:
+        - port: 8333

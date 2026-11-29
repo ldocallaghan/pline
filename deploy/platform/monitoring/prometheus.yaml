@@ -177,6 +177,8 @@ metadata:
   namespace: monitoring
   labels:
     app: prometheus
+  annotations:
+    ignore-check.kube-linter.io/no-rolling-update-strategy: "The data volume is ReadWriteOnce; two pods cannot mount it at once."
 spec:
   replicas: 1
   strategy:

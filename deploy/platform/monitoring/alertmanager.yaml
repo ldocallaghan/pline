@@ -26,6 +26,8 @@ metadata:
     app: alertmanager
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: alertmanager
@@ -34,6 +36,8 @@ spec:
       labels:
         app: alertmanager
     spec:
+      serviceAccountName: alertmanager
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -85,3 +89,10 @@ spec:
     - name: http
       port: 9093
       targetPort: http
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alertmanager
+  namespace: monitoring
+automountServiceAccountToken: false

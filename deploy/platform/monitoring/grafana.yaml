@@ -32,6 +32,8 @@ metadata:
     app: grafana
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: grafana
@@ -40,6 +42,8 @@ spec:
       labels:
         app: grafana
     spec:
+      serviceAccountName: grafana
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 472
@@ -52,11 +56,8 @@ spec:
           env:
             - name: GF_SECURITY_ADMIN_USER
               value: admin
-            - name: GF_SECURITY_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: grafana-admin
-                  key: password
+            - name: GF_SECURITY_ADMIN_PASSWORD__FILE
+              value: /etc/secrets/grafana/password
             - name: GF_AUTH_ANONYMOUS_ENABLED
               value: "true"
             - name: GF_AUTH_ANONYMOUS_ORG_ROLE
@@ -85,6 +86,7 @@ spec:
             limits: {memory: 512Mi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
           volumeMounts:
@@ -98,7 +100,17 @@ spec:
               mountPath: /var/lib/grafana/dashboards
             - name: data
               mountPath: /var/lib/grafana
+            - name: admin
+              mountPath: /etc/secrets/grafana
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: admin
+          secret:
+            secretName: grafana-admin
         - name: provisioning
           configMap:
             name: grafana-provisioning
@@ -120,3 +132,10 @@ spec:
     - name: http
       port: 3000
       targetPort: http
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana
+  namespace: monitoring
+automountServiceAccountToken: false

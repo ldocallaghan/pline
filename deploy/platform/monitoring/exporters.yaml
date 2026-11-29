@@ -44,6 +44,8 @@ metadata:
     app: kube-state-metrics
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: kube-state-metrics
@@ -99,7 +101,12 @@ metadata:
   namespace: monitoring
   labels:
     app: node-exporter
+  annotations:
+    ignore-check.kube-linter.io/host-pid: "node-exporter reads process and filesystem statistics of the node."
+    ignore-check.kube-linter.io/sensitive-host-mounts: "The host root is mounted read-only to report node filesystems, including the Qdrant disks."
 spec:
+  updateStrategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: node-exporter
@@ -108,6 +115,8 @@ spec:
       labels:
         app: node-exporter
     spec:
+      serviceAccountName: node-exporter
+      automountServiceAccountToken: false
       hostPID: true
       securityContext:
         runAsNonRoot: true
@@ -152,7 +161,11 @@ metadata:
   namespace: monitoring
   labels:
     app: pushgateway
+  annotations:
+    ignore-check.kube-linter.io/no-rolling-update-strategy: "The persistence volume is ReadWriteOnce; two pods cannot mount it at once."
 spec:
+  strategy:
+    type: Recreate
   replicas: 1
   selector:
     matchLabels:
@@ -162,6 +175,8 @@ spec:
       labels:
         app: pushgateway
     spec:
+      serviceAccountName: pushgateway
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
@@ -220,3 +235,17 @@ spec:
     - name: http
       port: 9091
       targetPort: http
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: node-exporter
+  namespace: monitoring
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pushgateway
+  namespace: monitoring
+automountServiceAccountToken: false
