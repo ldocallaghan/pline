@@ -30,6 +30,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 
 from plumbline.index import REGISTRY_COLLECTION, registry_point_id
 from plumbline.recall import ProbeQuery, load_probe, recall_at_k, summarise
+from plumbline.secrets import read_secret
 
 log = logging.getLogger("plumbline.checker")
 
@@ -54,7 +55,7 @@ GATE_LAST_RECALL = Gauge("plumbline_gate_last_recall_mean", "Mean recall in the 
 @dataclass
 class Settings:
     qdrant_url: str = os.environ.get("PLUMBLINE_QDRANT_URL", "http://qdrant:6333")
-    qdrant_api_key: str | None = os.environ.get("PLUMBLINE_QDRANT_API_KEY") or None
+    qdrant_api_key: str | None = field(default_factory=lambda: read_secret("PLUMBLINE_QDRANT_API_KEY"))
     probe_target: str = os.environ.get("PLUMBLINE_PROBE_TARGET", "")
     probe_rps: float = float(os.environ.get("PLUMBLINE_PROBE_RPS", "2"))
     recall_mean_min: float = float(os.environ.get("PLUMBLINE_RECALL_MEAN_MIN", "0.97"))

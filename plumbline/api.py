@@ -15,7 +15,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -28,6 +28,7 @@ from plumbline.embedder import Embedder, short_fingerprint
 from plumbline.index import IndexManifest, fingerprint_in_version
 from plumbline.qdrant import AsyncQdrant
 from plumbline.search import ShardedSearcher, ShardVerifier
+from plumbline.secrets import read_secret
 
 log = logging.getLogger("plumbline.api")
 
@@ -37,7 +38,7 @@ class Settings:
     model_dir: str = os.environ.get("PLUMBLINE_MODEL_DIR", "/models/current")
     index_version: str = os.environ.get("PLUMBLINE_INDEX_VERSION", "")
     qdrant_url: str = os.environ.get("PLUMBLINE_QDRANT_URL", "http://qdrant:6333")
-    qdrant_api_key: str | None = os.environ.get("PLUMBLINE_QDRANT_API_KEY") or None
+    qdrant_api_key: str | None = field(default_factory=lambda: read_secret("PLUMBLINE_QDRANT_API_KEY"))
     embed_threads: int = int(os.environ.get("PLUMBLINE_EMBED_THREADS", "2"))
     max_concurrency: int = int(os.environ.get("PLUMBLINE_MAX_CONCURRENCY", "8"))
     max_queue: int = int(os.environ.get("PLUMBLINE_MAX_QUEUE", "16"))

@@ -30,6 +30,7 @@ from plumbline.index import (
 )
 from plumbline.loader import load_artefact
 from plumbline.qdrant import SyncQdrant
+from plumbline.secrets import read_secret
 
 log = logging.getLogger("plumbline.jobs")
 
@@ -96,7 +97,7 @@ def now_iso() -> str:
 
 
 def cmd_load_index(args) -> int:
-    q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), os.environ.get("PLUMBLINE_QDRANT_API_KEY"))
+    q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), read_secret("PLUMBLINE_QDRANT_API_KEY"))
     if args.dir:
         store = ArtefactStore(os.path.join(args.dir, args.version))
     else:
@@ -124,7 +125,7 @@ def cmd_backup(args) -> int:
     start = time.time()
     job = "plumbline_backup"
     try:
-        q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), os.environ.get("PLUMBLINE_QDRANT_API_KEY"), timeout_s=120)
+        q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), read_secret("PLUMBLINE_QDRANT_API_KEY"), timeout_s=120)
         version = env("PLUMBLINE_INDEX_VERSION")
         entry = q.get_registry_entry(version)
         if not entry:
@@ -197,7 +198,7 @@ def _latest_store():
 def cmd_restore(args) -> int:
     """Restore the latest backup into the live cluster."""
     start = time.time()
-    q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), os.environ.get("PLUMBLINE_QDRANT_API_KEY"), timeout_s=120)
+    q = SyncQdrant(env("PLUMBLINE_QDRANT_URL"), read_secret("PLUMBLINE_QDRANT_API_KEY"), timeout_s=120)
     store, pointer = _latest_store()
     if args.prefix:
         store = ArtefactStore(args.prefix, s3=store.s3, bucket=store.bucket)
@@ -222,7 +223,7 @@ def cmd_restore_verify(args) -> int:
     target = None
     try:
         q = SyncQdrant(
-            env("PLUMBLINE_SCRATCH_QDRANT_URL"), os.environ.get("PLUMBLINE_SCRATCH_QDRANT_API_KEY"), timeout_s=120
+            env("PLUMBLINE_SCRATCH_QDRANT_URL"), read_secret("PLUMBLINE_SCRATCH_QDRANT_API_KEY"), timeout_s=120
         )
         store, pointer = _latest_store()
         finished = dt.datetime.strptime(pointer["finished_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.UTC)
