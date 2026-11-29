@@ -192,8 +192,9 @@ data:
               summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted more than 3 times in 15 minutes."
               runbook_url: RUNBOOK.md#podcrashlooping
           - alert: FluxReconcileFailing
-            expr: sum by (controller) (increase(controller_runtime_reconcile_errors_total{namespace="flux-system"}[10m])) > 2
+            expr: max by (customresource_kind, name) (gotk_resource_info{ready="False", suspended!="true"}) == 1
+            for: 10m
             labels: {severity: warning}
             annotations:
-              summary: "Flux controller {{ $labels.controller }} has failed to reconcile more than twice in 10 minutes."
+              summary: "Flux {{ $labels.customresource_kind }} {{ $labels.name }} has not been ready for 10 minutes."
               runbook_url: RUNBOOK.md#fluxreconcilefailing

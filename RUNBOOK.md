@@ -193,7 +193,7 @@ Useful views:
 
 ## FluxReconcileFailing
 
-**Meaning.** A Flux controller failed to reconcile more than twice in 10 minutes. The cluster may not match the repository.
+**Meaning.** A Flux Kustomization or GitRepository has not been ready for 10 minutes. The cluster does not match the repository, and objects that depend on the failing one are held back.
 
 **First checks.** `kubectl -n flux-system get gitrepositories,kustomizations` and the failing object's status message.
 
