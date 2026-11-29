@@ -37,7 +37,7 @@ spec:
                     name: plumbline-s3-credentials
               env:
                 - name: PLUMBLINE_INDEX_VERSION
-                  value: 20261128a-me3dc6cb60a80
+                  value: dev2-me3dc6cb60a80
                 - name: PLUMBLINE_QDRANT_URL
                   value: http://qdrant.plumbline:6333
                 - name: PLUMBLINE_QDRANT_API_KEY
