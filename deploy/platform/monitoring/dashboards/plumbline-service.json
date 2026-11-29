@@ -1209,7 +1209,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max(flagger_canary_status{namespace=\"plumbline\"})",
+     "expr": "max(flagger_canary_status{exported_namespace=\"plumbline\"})",
      "instant": true,
      "legendFormat": "",
      "refId": "A"
@@ -1253,7 +1253,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max(flagger_canary_weight{namespace=\"plumbline\"})",
+     "expr": "max(flagger_canary_weight{exported_namespace=\"plumbline\"})",
      "instant": true,
      "legendFormat": "",
      "refId": "A"
@@ -1304,7 +1304,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "max by (name) (flagger_canary_weight{namespace=\"plumbline\"})",
+     "expr": "max by (name) (flagger_canary_weight{exported_namespace=\"plumbline\"})",
      "legendFormat": "{{name}}",
      "refId": "A"
     }

@@ -113,7 +113,7 @@ data:
               summary: "The in-cluster prober has sent no requests for 5 minutes."
               runbook_url: RUNBOOK.md#plumblineprobersilent
           - alert: PlumblineCanaryFailed
-            expr: max by (name) (flagger_canary_status{namespace="plumbline"}) == 2
+            expr: max by (name) (flagger_canary_status{exported_namespace="plumbline"}) == 2
             labels: {severity: warning}
             annotations:
               summary: "Canary {{ $labels.name }} failed its analysis and was rolled back."

@@ -307,14 +307,14 @@ def service() -> Board:
     )
     b.stat(
         "Canary status",
-        'max(flagger_canary_status{namespace="plumbline"})',
+        'max(flagger_canary_status{exported_namespace="plumbline"})',
         desc="0 running, 1 succeeded, 2 failed.",
         w=4,
     )
-    b.stat("Canary weight", 'max(flagger_canary_weight{namespace="plumbline"})', unit="percent", w=4)
+    b.stat("Canary weight", 'max(flagger_canary_weight{exported_namespace="plumbline"})', unit="percent", w=4)
     b.ts(
         "Canary weight over time",
-        [('max by (name) (flagger_canary_weight{namespace="plumbline"})', "{{name}}")],
+        [('max by (name) (flagger_canary_weight{exported_namespace="plumbline"})', "{{name}}")],
         unit="percent",
         w=24,
         h=6,
