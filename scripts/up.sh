@@ -159,6 +159,19 @@ done
 log "buckets"
 .venv/bin/python scripts/buckets.py
 
+log "index"
+version="$(awk '/PLUMBLINE_INDEX_VERSION/{getline; print $2; exit}' deploy/apps/plumbline/base/api.yaml)"
+if [ -d "data/artefacts/$version" ]; then
+  kubectl -n plumbline rollout status statefulset/qdrant --timeout=10m
+  if kubectl -n plumbline get job "index-load-$version" >/dev/null 2>&1; then
+    echo "index $version already loaded"
+  else
+    scripts/index-load.sh "$version"
+  fi
+else
+  echo "no artefact for index $version in data/artefacts; build one with scripts/index.sh"
+fi
+
 cat <<EOF
 
 The cluster is up.

@@ -1,0 +1,87 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: sudo apt-get install -y shellcheck
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: scripts/tools.sh
+      - run: scripts/lint.sh
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - name: Unit and property tests
+        run: .venv/bin/python -m pytest -q
+      - name: Rule removal check
+        run: .venv/bin/python tests/rule_removal.py
+
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: scripts/tools.sh
+      - name: Scan the full history
+        run: .tools/bin/gitleaks git --redact --no-banner --log-opts="--all" .
+
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - run: scripts/tools.sh
+      - run: .venv/bin/python pipeline/fetch_model.py minilm-l6-v2 --out data/models
+      - name: Build
+        run: |
+          docker build --target tools -t plumbline-tools:ci .
+          docker build --target api --build-arg MODEL=minilm-l6-v2 -t plumbline-api:ci .
+      - name: Scan
+        run: |
+          for img in plumbline-tools:ci plumbline-api:ci; do
+            .tools/bin/trivy image --no-progress --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$img"
+          done
+
+  integration:
+    runs-on: ubuntu-24.04
+    needs: [lint, test]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Throwaway kind cluster with the whole system
+        run: scripts/ci-integration.sh
+      - name: State on failure
+        if: failure()
+        run: |
+          .tools/bin/kubectl get pods -A
+          .tools/bin/kubectl -n plumbline describe canary plumbline-api || true
+          .tools/bin/kubectl -n flux-system get kustomizations

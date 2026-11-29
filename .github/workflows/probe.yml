@@ -1,0 +1,52 @@
+# The outside probe. It runs on GitHub's runners, outside the cluster, every
+# five minutes (GitHub may start scheduled runs late or skip them under
+# load; the status page shows any gap). Each run appends one record to the
+# status branch and publishes the status page with GitHub Pages.
+#
+# Before enabling: set the repository variable PLUMBLINE_API_URL, create
+# the status branch, and enable GitHub Pages with "GitHub Actions" as source.
+name: probe
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: vars.PLUMBLINE_API_URL != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          ref: status
+          path: status-branch
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Probe
+        run: python probe/probe.py --target "${{ vars.PLUMBLINE_API_URL }}" --data status-branch/data
+      - name: Build the page
+        run: python probe/statuspage.py --data status-branch/data --out site
+      - name: Record
+        run: |
+          cd status-branch
+          git config user.name "plumbline-probe"
+          git config user.email "plumbline-probe@users.noreply.github.com"
+          git add data
+          git commit -qm "Probe run $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin status
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
