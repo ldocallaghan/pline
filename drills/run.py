@@ -329,7 +329,7 @@ def drill_bad_release() -> Drill:
         "A bad API release is deployed",
         "Two bad releases were pushed one after the other, each as a commit that changed the API image tag on the "
         "branch the cluster follows. Release A carries a merge bug (drills/patches/bad-ranking.patch): it drops "
-        "each answer's best passage, and every answer is still marked complete. Release B adds 250 ms to every "
+        "each answer's best passage, and every answer is still marked complete. Release B adds 150 ms to every "
         "search (drills/patches/slow.patch). Both images were built straight from the patched source, without CI, "
         "to test the promotion checks on their own.",
     )

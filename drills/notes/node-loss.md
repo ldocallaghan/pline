@@ -8,3 +8,7 @@ Changes made after run 1:
 - The gateway retries a request on another pod when the connection fails, is reset before the request is sent, or the stream is refused (`retry` in the BackendTrafficPolicy, `deploy/apps/plumbline/base/api.yaml`). A search has no side effects, so the retry is safe.
 - The gateway takes a pod out of rotation for 30 seconds after two failed connections (passive health check). Status codes from the API do not count, because they are answers.
 - Prometheus, Alertmanager, kube-state-metrics and the Pushgateway run on the control plane node (`nodeSelector` in `deploy/platform/monitoring`). On the real cluster that is the edge node; losing it takes the public endpoint with it, which the outside probe records.
+
+Run 2 (`2026-11-29-node-loss-run2.md`, on the 300,000 passage index) showed that both changes worked: Envoy returned no bare 503, and KubeNodeNotReady, QdrantNodeDown and QdrantPodsMissing fired. It still failed the availability assertion: 11.8% of requests got no answer at all. The killed worker also ran one of the two Envoy pods, and the node port on the control plane kept sending connections to it until its endpoint was withdrawn.
+
+Change made after run 2: the Envoy pods run on the control plane node (`deploy/platform/gateway-config/gateway.yaml`). On the real cluster that is the edge node, which holds the only public address, so the gateway's location matches where traffic enters.

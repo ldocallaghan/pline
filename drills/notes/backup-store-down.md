@@ -1,0 +1,3 @@
+The first version of this drill applied a network policy that denied all ingress in the backup store's namespace. The backup job still succeeded: Kubernetes network policies only add permissions, and an existing policy already allowed the Plumbline namespaces. The drill now drops packets to and from the store's pod on every node with iptables, which is how a network fault behaves.
+
+No change to the service was needed. The backup job failed within seconds and said why, the BackupFailed alert fired, search was unaffected, and the next run after the store returned succeeded and cleared the alert.

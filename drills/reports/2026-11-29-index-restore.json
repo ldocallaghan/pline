@@ -1,130 +1,129 @@
 {
  "drill": "index-restore",
  "title": "The index is lost and restored from backup",
- "started": "2026-11-29 16:27:53",
+ "started": "2026-11-29 18:34:09",
  "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
  "events": [
   {
-   "t": "2026-11-29 16:29:05",
-   "offset_s": 72.1,
-   "text": "Backup job succeeded in 42 s"
+   "t": "2026-11-29 18:36:29",
+   "offset_s": 139.5,
+   "text": "Backup job succeeded in 109 s"
   },
   {
-   "t": "2026-11-29 16:31:00",
-   "offset_s": 187.1,
-   "text": "Restore verification passed in 115 s"
+   "t": "2026-11-29 18:41:40",
+   "offset_s": 450.7,
+   "text": "Restore verification passed in 311 s"
   },
   {
-   "t": "2026-11-29 16:31:03",
-   "offset_s": 189.4,
-   "text": "Live collection arxiv-dev2-me3dc6cb60a80 deleted"
+   "t": "2026-11-29 18:41:42",
+   "offset_s": 452.8,
+   "text": "Live collection arxiv-20261129a-me3dc6cb60a80 deleted"
   },
   {
-   "t": "2026-11-29 16:32:33",
-   "offset_s": 279.7,
+   "t": "2026-11-29 18:43:12",
+   "offset_s": 543.0,
    "text": "Restore job started"
   },
   {
-   "t": "2026-11-29 16:34:57",
-   "offset_s": 424.0,
-   "text": "Restore job succeeded after 144 s"
+   "t": "2026-11-29 18:51:11",
+   "offset_s": 1021.7,
+   "text": "Restore job succeeded after 479 s"
   },
   {
-   "t": "2026-11-29 16:35:17",
-   "offset_s": 444.0,
+   "t": "2026-11-29 18:51:11",
+   "offset_s": 1021.7,
    "text": "Strict requests answered complete for 30 s in a row"
   }
  ],
  "alerts": {
   "baseline": [],
   "first_firing": {
-   "PlumblineErrorBudgetBurnFast": 385.7,
-   "PlumblineIncompleteResults": 375.7,
-   "PlumblineShardUnverified": 315.6
+   "PlumblineIncompleteResults": 270.3,
+   "PlumblineShardUnverified": 590.5
   },
   "first_pending": {
-   "BackupStale": 0.0,
-   "PlumblineErrorBudgetBurnFast": 265.6,
-   "PlumblineErrorBudgetBurnSlow": 235.6,
-   "PlumblineIncompleteResults": 195.5,
-   "PlumblineLatencyHigh": 235.6,
-   "PlumblineShardUnverified": 195.5,
-   "RestoreVerifyStale": 0.0
+   "FluxReconcileFailing": 890.7,
+   "PlumblineErrorBudgetBurnSlow": 720.5,
+   "PlumblineIncompleteResults": 90.1,
+   "PlumblineLatencyHigh": 760.6,
+   "PlumblineOverloaded": 120.2,
+   "PlumblineShardUnverified": 470.4
   }
  },
  "metrics": {
-  "restore verification": "{\"backup\": {\"prefix\": \"dev2-me3dc6cb60a80/20261129T162826Z\", \"index_version\": \"dev2-me3dc6cb60a80\", \"points\": 90000, \"finished_at\": \"2026-11-29T16:29:00Z\"}, \"ok\": true, \"collection\": \"verify-dev2-me3dc6cb60a80\", \"points\": 90000, \"upload_s\": 56.3, \"index_s\": 42.3, \"recall\": {\"n\": 200, \"mean\": 1.0, \"min\": 1.0, \"below_threshold\": 0}, \"total_s\": 107.4, \"took_s\": 107.9}",
+  "restore verification": "{\"backup\": {\"prefix\": \"20261129a-me3dc6cb60a80/20261129T183442Z\", \"index_version\": \"20261129a-me3dc6cb60a80\", \"points\": 300000, \"finished_at\": \"2026-11-29T18:36:25Z\"}, \"ok\": true, \"collection\": \"verify-20261129a-me3dc6cb60a80\", \"points\": 300000, \"upload_s\": 161.6, \"index_s\": 128.8, \"recall\": {\"n\": 500, \"mean\": 0.9994, \"min\": 0.9, \"below_threshold\": 0}, \"total_s\": 303.2, \"took_s\": 303.9}",
   "collections before": [
+   "arxiv-20261129a-me3dc6cb60a80",
    "arxiv-dev2-me3dc6cb60a80"
   ],
   "during the outage": {
-   "requests": 912,
+   "requests": 911,
    "by_outcome": {
-    "200 complete": 11,
-    "200 degraded": 451,
-    "503 incomplete_result": 450
+    "200 complete": 9,
+    "200 degraded": 462,
+    "503 incomplete_result": 440
    },
-   "complete": 11,
-   "degraded": 451,
-   "error_ratio": 0.4934,
-   "complete_scored": 11,
-   "complete_recall_mean": 0.9818,
-   "complete_recall_min": 0.8,
+   "complete": 9,
+   "degraded": 462,
+   "error_ratio": 0.483,
+   "complete_scored": 9,
+   "complete_recall_mean": 1.0,
+   "complete_recall_min": 1.0,
    "complete_below_threshold": 0,
    "degraded_recall_mean": 0.0,
-   "complete_p50_ms": 50.4,
-   "complete_p95_ms": 77.8,
-   "complete_p99_ms": 77.8
+   "complete_p50_ms": 56.7,
+   "complete_p95_ms": 82.0,
+   "complete_p99_ms": 82.0
   },
-  "restore job output": "{\"restored_from\": \"dev2-me3dc6cb60a80/20261129T162826Z\", \"collection\": \"arxiv-dev2-me3dc6cb60a80\", \"points\": 90000, \"upload_s\": 77.5, \"index_s\": 42.7, \"recall\": {\"n\": 200, \"mean\": 1.0, \"min\": 1.0, \"below_threshold\": 0}, \"total_s\": 137.1, \"took_s\": 137.5}",
+  "restore job output": "{\"restored_from\": \"20261129a-me3dc6cb60a80/20261129T183442Z\", \"collection\": \"arxiv-20261129a-me3dc6cb60a80\", \"points\": 300000, \"upload_s\": 185.0, \"index_s\": 264.5, \"recall\": {\"n\": 500, \"mean\": 0.9992, \"min\": 0.9, \"below_threshold\": 0}, \"total_s\": 468.8, \"took_s\": 469.4}",
   "whole drill": {
-   "requests": 4540,
+   "requests": 10318,
    "by_outcome": {
-    "200 complete": 2681,
-    "200 degraded": 910,
-    "429 overloaded": 16,
-    "503 incomplete_result": 933
+    "200 complete": 5513,
+    "200 degraded": 1346,
+    "429 overloaded": 2109,
+    "503 incomplete_result": 1350
    },
-   "complete": 2681,
-   "degraded": 910,
-   "error_ratio": 0.2055,
-   "complete_scored": 2681,
-   "complete_recall_mean": 0.9989,
-   "complete_recall_min": 0.8,
+   "complete": 5513,
+   "degraded": 1346,
+   "error_ratio": 0.1308,
+   "complete_scored": 5513,
+   "complete_recall_mean": 0.9994,
+   "complete_recall_min": 0.9,
    "complete_below_threshold": 0,
-   "degraded_recall_mean": 0.2162,
-   "complete_p50_ms": 68.4,
-   "complete_p95_ms": 442.5,
-   "complete_p99_ms": 677.5
+   "degraded_recall_mean": 0.2827,
+   "complete_p50_ms": 63.9,
+   "complete_p95_ms": 389.0,
+   "complete_p99_ms": 537.2
   },
-  "time from deletion to recovery (s)": 223.8,
-  "restore time (s)": 132.5,
+  "time from deletion to recovery (s)": 480.6,
+  "restore time (s)": 389.3,
   "outage outcomes": {
-   "200 complete": 11,
-   "200 degraded": 451,
-   "503 incomplete_result": 450
+   "200 complete": 9,
+   "200 degraded": 462,
+   "503 incomplete_result": 440
   }
  },
  "checks": [
   {
    "name": "steady state before the fault",
    "passed": true,
-   "detail": "300 requests, error ratio 0.0, recall mean 0.9987"
+   "detail": "300 requests, error ratio 0.0, recall mean 0.9993"
   },
   {
    "name": "backup before the fault succeeded",
    "passed": true,
-   "detail": "{\"prefix\": \"dev2-me3dc6cb60a80/20261129T162826Z\", \"index_version\": \"dev2-me3dc6cb60a80\", \"points\": 90000, \"finished_at\": \"2026-11-29T16:29:00Z\", \"took_s\": 33.9}"
+   "detail": "{\"prefix\": \"20261129a-me3dc6cb60a80/20261129T183442Z\", \"index_version\": \"20261129a-me3dc6cb60a80\", \"points\": 300000, \"finished_at\": \"2026-11-29T18:36:25Z\", \"took_s\": 103.5}"
   },
   {
    "name": "every complete answer meets the per-query recall threshold",
    "passed": true,
-   "detail": "2681 complete answers scored, 0 below 0.8, minimum 0.8"
+   "detail": "5513 complete answers scored, 0 below 0.8, minimum 0.9"
   },
   {
    "name": "every degraded answer names its missing shards",
    "passed": true,
-   "detail": "910 degraded answers"
+   "detail": "1346 degraded answers"
   },
   {
    "name": "no strict request was answered complete while the index was gone",

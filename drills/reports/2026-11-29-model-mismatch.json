@@ -1,0 +1,126 @@
+{
+ "drill": "model-mismatch",
+ "title": "A new model is released to the query path while the index holds the old model's vectors",
+ "started": "2026-11-29 18:24:11",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-29 18:24:41",
+   "offset_s": 30.1,
+   "text": "Built and pushed localhost:5001/plumbline-api:0.1.4-bge-small-en-v1.5"
+  },
+  {
+   "t": "2026-11-29 18:24:42",
+   "offset_s": 31.0,
+   "text": "Release commit 9e137ff pushed to the branch the cluster follows"
+  },
+  {
+   "t": "2026-11-29 18:26:03",
+   "offset_s": 111.8,
+   "text": "Flagger started the canary analysis (Progressing)"
+  },
+  {
+   "t": "2026-11-29 18:27:32",
+   "offset_s": 201.4,
+   "text": "Canary finished: Failed"
+  },
+  {
+   "t": "2026-11-29 18:27:33",
+   "offset_s": 202.4,
+   "text": "Branch reset to 45b1a15"
+  },
+  {
+   "t": "2026-11-29 18:28:39",
+   "offset_s": 268.7,
+   "text": "Flux applied the revert; the API deployment matches the primary again"
+  }
+ ],
+ "alerts": {
+  "baseline": [
+   "PodCrashLooping"
+  ],
+  "first_firing": {
+   "PlumblineModelIndexMismatch": 155.1,
+   "PodCrashLooping": 0.0
+  },
+  "first_pending": {
+   "FluxReconcileFailing": 0.0,
+   "PlumblineModelIndexMismatch": 125.1,
+   "PlumblineOverloaded": 0.0
+  }
+ },
+ "metrics": {
+  "primary image before": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2",
+  "canary phase": "Failed",
+  "minutes from push to rollback": 2.9,
+  "canary conditions": [
+   "Canary analysis failed, Deployment scaled to zero."
+  ],
+  "Flagger events": [
+   "Promotion completed! Scaling down plumbline-api.plumbline",
+   "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":499,\"mean\":0.9994,\"min\":0.9,\"below_threshold\":0},\"problems\":{\"429:overloaded\":1},\"versions_seen\":[\"\",\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+   "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":499,\"mean\":0.9992,\"min\":0.9,\"below_threshold\":0},\"problems\":{\"429:overloaded\":1},\"versions_seen\":[\"\",\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+   "New revision detected! Scaling up plumbline-api.plumbline",
+   "Starting canary analysis for plumbline-api.plumbline",
+   "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"reason\":\"canary answered 409 model_index_mismatch\"}",
+   "Rolling back plumbline-api.plumbline failed checks threshold reached 2",
+   "Canary failed! Scaling down plumbline-api.plumbline"
+  ],
+  "user traffic": {
+   "requests": 2787,
+   "by_outcome": {
+    "200 complete": 2723,
+    "429 overloaded": 64
+   },
+   "complete": 2723,
+   "degraded": 0,
+   "error_ratio": 0.0,
+   "complete_scored": 2723,
+   "complete_recall_mean": 0.9991,
+   "complete_recall_min": 0.9,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": null,
+   "complete_p50_ms": 41.1,
+   "complete_p95_ms": 74.2,
+   "complete_p99_ms": 120.5
+  }
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "299 requests, error ratio 0.0, recall mean 0.9993"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "2723 complete answers scored, 0 below 0.8, minimum 0.9"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "0 degraded answers"
+  },
+  {
+   "name": "the bad release was rolled back",
+   "passed": true,
+   "detail": "Failed"
+  },
+  {
+   "name": "the primary kept the old image",
+   "passed": true,
+   "detail": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2"
+  },
+  {
+   "name": "users saw no errors (error ratio at most 1%)",
+   "passed": true,
+   "detail": "0.0"
+  },
+  {
+   "name": "rollback reason matches the fault",
+   "passed": true,
+   "detail": "recall-gate"
+  }
+ ],
+ "passed": true
+}
