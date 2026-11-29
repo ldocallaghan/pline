@@ -59,12 +59,15 @@ spec:
               value: /var/run/secrets/plumbline/qdrant/api-key
             - name: PLUMBLINE_EMBED_THREADS
               value: "1"
+            # Set from the first load test (loadtest/RESULTS.md): with 4 in
+            # flight and 8 queued per pod, admitted requests took 300 to
+            # 500 ms once the nodes' CPU was saturated.
             - name: PLUMBLINE_MAX_CONCURRENCY
-              value: "4"
+              value: "2"
             - name: PLUMBLINE_MAX_QUEUE
-              value: "8"
+              value: "2"
             - name: PLUMBLINE_MAX_WAIT_MS
-              value: "100"
+              value: "50"
             - name: PLUMBLINE_SHARD_TIMEOUT_MS
               value: "500"
             - name: PLUMBLINE_COUNT_EACH_REQUEST
