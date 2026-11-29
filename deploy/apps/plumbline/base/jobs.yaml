@@ -21,6 +21,8 @@ spec:
             app: plumbline-backup
         spec:
           restartPolicy: Never
+          serviceAccountName: plumbline-jobs
+          automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -30,23 +32,23 @@ spec:
             - name: backup
               image: plumbline-tools
               args: [plumbline.jobs, backup]
+              volumeMounts:
+                - {name: qdrant-key, mountPath: /var/run/secrets/plumbline/qdrant, readOnly: true}
+                - {name: s3, mountPath: /var/run/secrets/plumbline/s3, readOnly: true}
               envFrom:
                 - configMapRef:
                     name: plumbline-storage
-                - secretRef:
-                    name: plumbline-s3-credentials
               env:
                 - name: PLUMBLINE_INDEX_VERSION
                   value: dev2-me3dc6cb60a80
                 - name: PLUMBLINE_QDRANT_URL
                   value: http://qdrant.plumbline:6333
-                - name: PLUMBLINE_QDRANT_API_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: qdrant-api-key
-                      key: api-key
+                - name: PLUMBLINE_QDRANT_API_KEY_FILE
+                  value: /var/run/secrets/plumbline/qdrant/api-key
                 - name: PLUMBLINE_PUSHGATEWAY
                   value: pushgateway.monitoring:9091
+                - name: AWS_SHARED_CREDENTIALS_FILE
+                  value: /var/run/secrets/plumbline/s3/credentials
               resources:
                 requests: {cpu: 200m, memory: 512Mi}
                 limits: {memory: 2Gi}
@@ -55,6 +57,9 @@ spec:
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: [ALL]
+          volumes:
+            - {name: qdrant-key, secret: {secretName: qdrant-api-key}}
+            - {name: s3, secret: {secretName: plumbline-s3-credentials}}
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -76,6 +81,8 @@ spec:
             app: plumbline-restore-verify
         spec:
           restartPolicy: Never
+          serviceAccountName: plumbline-jobs
+          automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
             runAsUser: 10001
@@ -85,16 +92,18 @@ spec:
             - name: restore-verify
               image: plumbline-tools
               args: [plumbline.jobs, restore-verify]
+              volumeMounts:
+                - {name: s3, mountPath: /var/run/secrets/plumbline/s3, readOnly: true}
               envFrom:
                 - configMapRef:
                     name: plumbline-storage
-                - secretRef:
-                    name: plumbline-s3-credentials
               env:
                 - name: PLUMBLINE_SCRATCH_QDRANT_URL
                   value: http://qdrant-scratch.plumbline-scratch:6333
                 - name: PLUMBLINE_PUSHGATEWAY
                   value: pushgateway.monitoring:9091
+                - name: AWS_SHARED_CREDENTIALS_FILE
+                  value: /var/run/secrets/plumbline/s3/credentials
               resources:
                 requests: {cpu: 200m, memory: 512Mi}
                 limits: {memory: 2Gi}
@@ -103,6 +112,8 @@ spec:
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: [ALL]
+          volumes:
+            - {name: s3, secret: {secretName: plumbline-s3-credentials}}
 ---
 # A single Qdrant peer that holds nothing between runs. Restore verification
 # loads the latest backup here, checks it and deletes it.
@@ -113,6 +124,8 @@ metadata:
   namespace: plumbline-scratch
   labels:
     app: qdrant-scratch
+  annotations:
+    ignore-check.kube-linter.io/no-rolling-update-strategy: "One peer with no state worth keeping; a second copy during an update would only compete for memory."
 spec:
   replicas: 1
   strategy:
@@ -125,6 +138,8 @@ spec:
       labels:
         app: qdrant-scratch
     spec:
+      serviceAccountName: qdrant-scratch
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -141,6 +156,8 @@ spec:
               value: "true"
             - name: QDRANT__TELEMETRY_DISABLED
               value: "true"
+            - name: QDRANT_INIT_FILE_PATH
+              value: /qdrant/storage/.qdrant-initialized
           ports:
             - name: http
               containerPort: 6333
@@ -155,15 +172,21 @@ spec:
             limits: {memory: 2Gi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
           volumeMounts:
             - name: storage
               mountPath: /qdrant/storage
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: storage
           emptyDir:
             sizeLimit: 4Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
@@ -180,3 +203,24 @@ spec:
     - name: p2p
       port: 6335
       targetPort: p2p
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plumbline-jobs
+  namespace: plumbline
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plumbline-jobs
+  namespace: plumbline-scratch
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: qdrant-scratch
+  namespace: plumbline-scratch
+automountServiceAccountToken: false

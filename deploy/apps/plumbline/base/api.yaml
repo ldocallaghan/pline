@@ -10,6 +10,9 @@ metadata:
     app: plumbline-api
 spec:
   replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   selector:
     matchLabels:
       app: plumbline-api
@@ -33,6 +36,8 @@ spec:
                       values: [plumbline-api, plumbline-api-primary]
                 topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 20
+      serviceAccountName: plumbline-api
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -48,11 +53,8 @@ spec:
               value: dev2-me3dc6cb60a80
             - name: PLUMBLINE_QDRANT_URL
               value: http://qdrant.plumbline:6333
-            - name: PLUMBLINE_QDRANT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: qdrant-api-key
-                  key: api-key
+            - name: PLUMBLINE_QDRANT_API_KEY_FILE
+              value: /var/run/secrets/plumbline/qdrant/api-key
             - name: PLUMBLINE_EMBED_THREADS
               value: "1"
             - name: PLUMBLINE_MAX_CONCURRENCY
@@ -89,6 +91,21 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: qdrant-key
+              mountPath: /var/run/secrets/plumbline/qdrant
+              readOnly: true
+      volumes:
+        - name: qdrant-key
+          secret:
+            secretName: qdrant-api-key
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plumbline-api
+  namespace: plumbline
+automountServiceAccountToken: false
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

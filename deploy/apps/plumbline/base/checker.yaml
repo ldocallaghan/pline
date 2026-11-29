@@ -7,6 +7,8 @@ metadata:
     app: plumbline-checker
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: plumbline-checker
@@ -18,6 +20,8 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8080"
     spec:
+      serviceAccountName: plumbline-checker
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -30,11 +34,8 @@ spec:
           env:
             - name: PLUMBLINE_QDRANT_URL
               value: http://qdrant.plumbline:6333
-            - name: PLUMBLINE_QDRANT_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: qdrant-api-key
-                  key: api-key
+            - name: PLUMBLINE_QDRANT_API_KEY_FILE
+              value: /var/run/secrets/plumbline/qdrant/api-key
             # The prober goes through the public gateway, so it sees what
             # users see, canary traffic included.
             - name: PLUMBLINE_PROBE_TARGET
@@ -60,6 +61,21 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: qdrant-key
+              mountPath: /var/run/secrets/plumbline/qdrant
+              readOnly: true
+      volumes:
+        - name: qdrant-key
+          secret:
+            secretName: qdrant-api-key
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: plumbline-checker
+  namespace: plumbline
+automountServiceAccountToken: false
 ---
 apiVersion: v1
 kind: Service

@@ -30,6 +30,13 @@ spec:
       port: 6333
       targetPort: http
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: qdrant
+  namespace: plumbline
+automountServiceAccountToken: false
+---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
@@ -52,6 +59,8 @@ spec:
   serviceName: qdrant-headless
   replicas: 3
   podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: qdrant
@@ -68,6 +77,8 @@ spec:
                   app: qdrant
               topologyKey: kubernetes.io/hostname
       terminationGracePeriodSeconds: 30
+      serviceAccountName: qdrant
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -104,11 +115,10 @@ spec:
               value: /qdrant/storage
             - name: QDRANT__STORAGE__SNAPSHOTS_PATH
               value: /qdrant/snapshots
-            - name: QDRANT__SERVICE__API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: qdrant-api-key
-                  key: api-key
+            # The entrypoint records start-up here; the root file system is
+            # read-only.
+            - name: QDRANT_INIT_FILE_PATH
+              value: /qdrant/storage/.qdrant-initialized
           ports:
             - name: http
               containerPort: 6333
@@ -134,6 +144,7 @@ spec:
             limits: {memory: 2Gi}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
           volumeMounts:
@@ -141,10 +152,24 @@ spec:
               mountPath: /qdrant/storage
             - name: snapshots
               mountPath: /qdrant/snapshots
+            - name: tmp
+              mountPath: /tmp
+            # The API key is set in Qdrant's config file, so it is not in
+            # the process environment.
+            - name: config
+              mountPath: /qdrant/config/local.yaml
+              subPath: local.yaml
+              readOnly: true
       volumes:
         - name: snapshots
           emptyDir:
             sizeLimit: 2Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: config
+          secret:
+            secretName: qdrant-config
   volumeClaimTemplates:
     - metadata:
         name: storage
