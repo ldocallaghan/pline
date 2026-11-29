@@ -1,0 +1,32 @@
+checks:
+  addAllBuiltIn: true
+  exclude:
+    # CPU limits are left off on purpose: throttling adds latency, and
+    # admission control bounds the work each API pod takes on.
+    - unset-cpu-requirements
+    # The default service account token is not mounted by these workloads'
+    # code paths; Prometheus and kube-state-metrics need theirs.
+    - no-automount-service-account-token
+    # Images are pinned by tag in the manifests and by digest in docs/versions.md.
+    - latest-tag
+    # Jobs and single-replica tools do not need anti-affinity.
+    - no-anti-affinity
+    # Namespaces are set in the manifests; this check flags rendered output.
+    - use-namespace
+    # Probes are not meaningful for CronJob pods.
+    - no-liveness-probe
+    - no-readiness-probe
+    # Not used: these need a policy engine or mesh this cluster does not run.
+    - required-annotation-email
+    - required-label-owner
+    - minimum-three-replicas
+    - restart-policy
+    - pdb-unhealthy-pod-eviction-policy
+    - pdb-min-available
+    - liveness-port
+    - readiness-port
+    - startup-port
+    - priority-class-name
+    - no-node-affinity
+    - dnsconfig-options
+    - sorted-keys

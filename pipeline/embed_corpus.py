@@ -31,8 +31,8 @@ BATCH = 64
 HOLDOUT_MOD = 400
 
 
-def is_holdout(arxiv_id: str) -> bool:
-    return int(hashlib.sha256(arxiv_id.encode()).hexdigest()[:8], 16) % HOLDOUT_MOD == 0
+def is_holdout(arxiv_id: str, mod: int = HOLDOUT_MOD) -> bool:
+    return int(hashlib.sha256(arxiv_id.encode()).hexdigest()[:8], 16) % mod == 0
 
 
 def passage_text(rec: dict) -> str:
@@ -47,6 +47,7 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=320_000)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--holdout-mod", type=int, default=HOLDOUT_MOD, help="hold out 1 in N records")
     args = ap.parse_args()
 
     os.makedirs(args.out, exist_ok=True)
@@ -96,7 +97,7 @@ def main() -> int:
                 if rec["id"] in seen or not rec["abstract"]:
                     continue
                 seen.add(rec["id"])
-                if is_holdout(rec["id"]):
+                if is_holdout(rec["id"], args.holdout_mod):
                     hold_fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     ck["holdout"] += 1
                     continue
@@ -104,7 +105,8 @@ def main() -> int:
                 if ck["rows"] + len(block) >= args.limit:
                     break
             if not block:
-                complete = False
+                # Without a harvest state file the input file is complete.
+                complete = not args.state
                 if args.state and os.path.exists(args.state):
                     with open(args.state) as fh:
                         complete = json.load(fh).get("done", False)

@@ -1,6 +1,7 @@
 """Create the artefact and backup buckets in the local S3 store."""
 
 import base64
+import configparser
 import json
 import subprocess
 
@@ -13,11 +14,13 @@ def secret(ns: str, name: str, key: str) -> str:
 
 
 def client():
+    creds = configparser.ConfigParser()
+    creds.read_string(secret("plumbline", "plumbline-s3-credentials", "credentials"))
     return boto3.client(
         "s3",
         endpoint_url="http://127.0.0.1:8333",
-        aws_access_key_id=secret("plumbline", "plumbline-s3-credentials", "AWS_ACCESS_KEY_ID"),
-        aws_secret_access_key=secret("plumbline", "plumbline-s3-credentials", "AWS_SECRET_ACCESS_KEY"),
+        aws_access_key_id=creds["default"]["aws_access_key_id"],
+        aws_secret_access_key=creds["default"]["aws_secret_access_key"],
         region_name="us-east-1",
     )
 

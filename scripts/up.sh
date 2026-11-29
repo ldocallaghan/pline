@@ -93,13 +93,16 @@ if ! kubectl -n plumbline get secret qdrant-api-key >/dev/null 2>&1; then
   for ns in plumbline monitoring; do
     kubectl -n "$ns" create secret generic qdrant-api-key --from-literal=api-key="$key" >/dev/null
   done
+  # Qdrant reads its key from a config file.
+  kubectl -n plumbline create secret generic qdrant-config \
+    --from-literal=local.yaml="$(printf 'service:\n  api_key: %s\n' "$key")" >/dev/null
 fi
 if ! kubectl -n plumbline get secret plumbline-s3-credentials >/dev/null 2>&1; then
   ak="plumbline$(python3 -c 'import secrets; print(secrets.token_hex(6))')"
   sk="$(rand)"
   for ns in plumbline plumbline-scratch; do
     kubectl -n "$ns" create secret generic plumbline-s3-credentials \
-      --from-literal=AWS_ACCESS_KEY_ID="$ak" --from-literal=AWS_SECRET_ACCESS_KEY="$sk" >/dev/null
+      --from-literal=credentials="$(printf '[default]\naws_access_key_id = %s\naws_secret_access_key = %s\n' "$ak" "$sk")" >/dev/null
   done
   printf '{"identities":[{"name":"plumbline","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$ak" "$sk" \
     > "$WORK/s3.json"

@@ -168,7 +168,8 @@ def qdrant_exec(code: str) -> str:
     the API key and is allowed through the network policy."""
     wrapper = (
         "import os, httpx\n"
-        "q = httpx.Client(base_url=os.environ['PLUMBLINE_QDRANT_URL'], headers={'api-key': os.environ['PLUMBLINE_QDRANT_API_KEY']}, timeout=60)\n"
+        "from plumbline.secrets import read_secret\n"
+        "q = httpx.Client(base_url=os.environ['PLUMBLINE_QDRANT_URL'], headers={'api-key': read_secret('PLUMBLINE_QDRANT_API_KEY')}, timeout=60)\n"
         + code
     )
     return kubectl("-n", "plumbline", "exec", "deploy/plumbline-checker", "--", "python", "-c", wrapper)
@@ -450,6 +451,8 @@ spec:
         app: plumbline-restore
     spec:
       restartPolicy: Never
+      serviceAccountName: plumbline-jobs
+      automountServiceAccountToken: false
       securityContext: {{runAsNonRoot: true, runAsUser: 10001}}
       containers:
         - name: restore
@@ -457,15 +460,22 @@ spec:
           args: [plumbline.jobs, restore]
           envFrom:
             - configMapRef: {{name: plumbline-storage}}
-            - secretRef: {{name: plumbline-s3-credentials}}
           env:
             - name: PLUMBLINE_QDRANT_URL
               value: http://qdrant.plumbline:6333
-            - name: PLUMBLINE_QDRANT_API_KEY
-              valueFrom: {{secretKeyRef: {{name: qdrant-api-key, key: api-key}}}}
+            - name: PLUMBLINE_QDRANT_API_KEY_FILE
+              value: /var/run/secrets/plumbline/qdrant/api-key
+            - name: AWS_SHARED_CREDENTIALS_FILE
+              value: /var/run/secrets/plumbline/s3/credentials
+          volumeMounts:
+            - {{name: qdrant-key, mountPath: /var/run/secrets/plumbline/qdrant, readOnly: true}}
+            - {{name: s3, mountPath: /var/run/secrets/plumbline/s3, readOnly: true}}
           resources:
             requests: {{cpu: 500m, memory: 1Gi}}
             limits: {{memory: 3Gi}}
+      volumes:
+        - {{name: qdrant-key, secret: {{secretName: qdrant-api-key}}}}
+        - {{name: s3, secret: {{secretName: plumbline-s3-credentials}}}}
 """
     kubectl("-n", "plumbline", "delete", "job", job, "--ignore-not-found")
     t_restore = now()
