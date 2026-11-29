@@ -144,7 +144,7 @@ The query travels in the request body, so it is not in any URL or access log. Th
 - **The local backup store ran out of memory** during a 584 MB artefact upload (OOMKilled at 1 GiB). Fixes: a 2 GiB limit and two upload parts in flight.
 - **Admission limits were too loose for shared CPU**, and then the gate tripped the tighter limits. See "Overload behaviour".
 - **Node loss drill, run 2,** failed again at 11.8%: the lost worker also ran one of the two Envoy pods. Fix: Envoy runs on the control plane node. Run 3 passed with 1.5%.
-- **Bad release drill, runs 1 and 2:** the slow release was stopped by the recall gate's time limit, not the latency check. Fix: the gate sends one query at a time and has 300 seconds. Run 3 stopped it on latency.
+- **Bad release drill, runs 1 and 2:** the slow release was stopped by the recall gate's time limit before the latency check ran. Fix: the gate sends one query at a time and has 300 seconds. Run 3 stopped it on latency.
 - **The canary failure alert could never fire.** Prometheus moves a scraped metric's own `namespace` label to `exported_namespace`, and the alert filtered on `namespace`. Found on a dashboard screenshot. Fix: filter on `exported_namespace`.
 - **Shard failure reasons carried counts in a metric label**, so the label had no bound. Fix: the label keeps only the reason's class.
 - **Two MPL-2.0 libraries in the image.** httpx needs certifi, and tokenizers pulls in tqdm through its optional model-hub client. The service now uses aiohttp and the standard library, and installs a full lock file without optional chains.
