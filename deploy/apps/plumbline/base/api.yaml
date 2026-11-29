@@ -109,6 +109,8 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: plumbline-api
   namespace: plumbline
+  annotations:
+    ignore-check.kube-linter.io/hpa-minimum-three-replicas: "Two API pods on three nodes; each holds a full copy of the model, and the budget sizes the nodes."
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
