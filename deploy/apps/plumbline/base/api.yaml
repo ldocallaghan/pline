@@ -80,8 +80,10 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
           resources:
+            # No CPU limit: a throttled pod adds latency without protecting
+            # anything that admission control does not already protect.
             requests: {cpu: 500m, memory: 384Mi}
-            limits: {cpu: "1", memory: 768Mi}
+            limits: {memory: 768Mi}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -111,9 +113,9 @@ spec:
   # Server errors, mismatches and incomplete results as a percentage of the
   # canary's counted requests. 429 refusals are left out.
   query: |
-    100 * (sum(rate(plumbline_requests_total{namespace="{{ namespace }}", app="{{ target }}", code=~"5..|409"}[{{ interval }}])) or vector(0))
+    100 * (sum(rate(plumbline_requests_total{traffic="user", namespace="{{ namespace }}", app="{{ target }}", code=~"5..|409"}[{{ interval }}])) or vector(0))
     /
-    sum(rate(plumbline_requests_total{namespace="{{ namespace }}", app="{{ target }}", code!="429"}[{{ interval }}]))
+    sum(rate(plumbline_requests_total{traffic="user", namespace="{{ namespace }}", app="{{ target }}", code!="429"}[{{ interval }}]))
 ---
 apiVersion: flagger.app/v1beta1
 kind: MetricTemplate
@@ -126,7 +128,7 @@ spec:
     address: http://prometheus.monitoring:9090
   query: |
     1000 * histogram_quantile(0.95,
-      sum by (le) (rate(plumbline_request_duration_seconds_bucket{namespace="{{ namespace }}", app="{{ target }}", result="complete"}[{{ interval }}])))
+      sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic="user", namespace="{{ namespace }}", app="{{ target }}", result="complete"}[{{ interval }}])))
 ---
 apiVersion: flagger.app/v1beta1
 kind: Canary

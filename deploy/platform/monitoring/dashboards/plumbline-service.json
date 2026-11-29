@@ -427,7 +427,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (result) (rate(plumbline_requests_total[1m]))",
+     "expr": "sum by (result) (rate(plumbline_requests_total{traffic=\"user\"}[1m]))",
      "legendFormat": "{{result}}",
      "refId": "A"
     }
@@ -477,7 +477,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (code) (rate(plumbline_requests_total[1m]))",
+     "expr": "sum by (code) (rate(plumbline_requests_total{traffic=\"user\"}[1m]))",
      "legendFormat": "{{code}}",
      "refId": "A"
     }
@@ -543,7 +543,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.5, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result=\"complete\"}[1m])))",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic=\"user\", result=\"complete\"}[1m])))",
      "legendFormat": "p50",
      "refId": "A"
     },
@@ -552,7 +552,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result=\"complete\"}[1m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic=\"user\", result=\"complete\"}[1m])))",
      "legendFormat": "p95",
      "refId": "B"
     },
@@ -561,7 +561,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.99, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result=\"complete\"}[1m])))",
+     "expr": "histogram_quantile(0.99, sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic=\"user\", result=\"complete\"}[1m])))",
      "legendFormat": "p99",
      "refId": "C"
     }

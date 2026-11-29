@@ -9,28 +9,28 @@ data:
       - name: plumbline-recording
         rules:
           - record: plumbline:requests:rate1m
-            expr: sum by (code, result) (rate(plumbline_requests_total[1m]))
+            expr: sum by (code, result) (rate(plumbline_requests_total{traffic="user"}[1m]))
           # Requests that count against availability: server errors, model
           # and index mismatches, and incomplete results refused with 503.
           # 429 refusals are counted on their own and left out of both sides.
           - record: plumbline:requests_bad:rate5m
-            expr: sum(rate(plumbline_requests_total{code=~"5..|409"}[5m])) or vector(0)
+            expr: sum(rate(plumbline_requests_total{traffic="user", code=~"5..|409"}[5m])) or vector(0)
           - record: plumbline:requests_counted:rate5m
-            expr: sum(rate(plumbline_requests_total{code!="429"}[5m]))
+            expr: sum(rate(plumbline_requests_total{traffic="user", code!="429"}[5m]))
           - record: plumbline:error_ratio:rate5m
             expr: plumbline:requests_bad:rate5m / plumbline:requests_counted:rate5m
           - record: plumbline:error_ratio:rate30m
-            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[30m])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[30m]))
+            expr: (sum(rate(plumbline_requests_total{traffic="user", code=~"5..|409"}[30m])) or vector(0)) / sum(rate(plumbline_requests_total{traffic="user", code!="429"}[30m]))
           - record: plumbline:error_ratio:rate1h
-            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[1h])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[1h]))
+            expr: (sum(rate(plumbline_requests_total{traffic="user", code=~"5..|409"}[1h])) or vector(0)) / sum(rate(plumbline_requests_total{traffic="user", code!="429"}[1h]))
           - record: plumbline:error_ratio:rate6h
-            expr: (sum(rate(plumbline_requests_total{code=~"5..|409"}[6h])) or vector(0)) / sum(rate(plumbline_requests_total{code!="429"}[6h]))
+            expr: (sum(rate(plumbline_requests_total{traffic="user", code=~"5..|409"}[6h])) or vector(0)) / sum(rate(plumbline_requests_total{traffic="user", code!="429"}[6h]))
           - record: plumbline:latency_complete:p95_5m
-            expr: histogram_quantile(0.95, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result="complete"}[5m])))
+            expr: histogram_quantile(0.95, sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic="user", result="complete"}[5m])))
           - record: plumbline:latency_complete:p99_5m
-            expr: histogram_quantile(0.99, sum by (le) (rate(plumbline_request_duration_seconds_bucket{result="complete"}[5m])))
+            expr: histogram_quantile(0.99, sum by (le) (rate(plumbline_request_duration_seconds_bucket{traffic="user", result="complete"}[5m])))
           - record: plumbline:refused_ratio:rate5m
-            expr: (sum(rate(plumbline_requests_total{code="429"}[5m])) or vector(0)) / sum(rate(plumbline_requests_total[5m]))
+            expr: (sum(rate(plumbline_requests_total{traffic="user", code="429"}[5m])) or vector(0)) / sum(rate(plumbline_requests_total{traffic="user"}[5m]))
           - record: plumbline:probe_recall:mean15m
             expr: sum(increase(plumbline_probe_recall_sum_total[15m])) / sum(increase(plumbline_probe_recall_count_total[15m]))
 
@@ -99,7 +99,7 @@ data:
               summary: "Shard key {{ $labels.shard }} failed its count check."
               runbook_url: RUNBOOK.md#plumblineshardunverified
           - alert: PlumblineIncompleteResults
-            expr: sum(rate(plumbline_requests_total{result=~"incomplete|degraded"}[5m])) > 0
+            expr: sum(rate(plumbline_requests_total{traffic="user", result=~"incomplete|degraded"}[5m])) > 0
             for: 3m
             labels: {severity: warning}
             annotations:
