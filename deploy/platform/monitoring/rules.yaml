@@ -86,7 +86,7 @@ data:
               runbook_url: RUNBOOK.md#plumblineproberecalllow
           - alert: PlumblineModelIndexMismatch
             expr: min(plumbline_model_index_match) == 0
-            for: 1m
+            for: 30s
             labels: {severity: critical}
             annotations:
               summary: "A pod's model fingerprint differs from its index's model fingerprint."
@@ -111,7 +111,7 @@ data:
             labels: {severity: warning}
             annotations:
               summary: "The in-cluster prober has sent no requests for 5 minutes."
-              runbook_url: RUNBOOK.md#plumblinepobersilent
+              runbook_url: RUNBOOK.md#plumblineprobersilent
           - alert: PlumblineCanaryFailed
             expr: max by (name) (flagger_canary_status{namespace="plumbline"}) == 2
             labels: {severity: warning}
