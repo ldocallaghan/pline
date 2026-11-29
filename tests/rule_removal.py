@@ -79,10 +79,10 @@ REMOVALS = [
     ),
     (
         "4. Overload is refused with 429 and a retry time",
-        "the admission queue has no bound and no wait limit",
-        "plumbline/admission.py",
-        "        if self.waiting >= self.max_queue:",
-        "        if False:",
+        "admission control is bypassed",
+        "plumbline/api.py",
+        "async with s.admission.slot():",
+        "async with __import__('contextlib').nullcontext():",
     ),
     (
         "5. The status page shows gaps where the probe has no data",
@@ -159,6 +159,7 @@ def main() -> int:
         ]
         for rule, removal, path, failed in rows:
             lines.append(f"| {rule} | {removal} | `{path}` | {'<br>'.join(f'`{f}`' for f in failed) or 'none'} |")
+        os.makedirs(os.path.dirname(os.path.join(ROOT, args.out)), exist_ok=True)
         with open(os.path.join(ROOT, args.out), "w") as fh:
             fh.write("\n".join(lines) + "\n")
     return 0 if ok else 1
