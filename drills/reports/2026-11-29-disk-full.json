@@ -1,0 +1,121 @@
+{
+ "drill": "disk-full",
+ "title": "A database node's disk fills",
+ "started": "2026-11-29 16:23:12",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-29 16:23:43",
+   "offset_s": 30.4,
+   "text": "Qdrant disk on plumbline-worker filled; 0 bytes free"
+  },
+  {
+   "t": "2026-11-29 16:24:54",
+   "offset_s": 101.6,
+   "text": "Write attempt during the fault: {\"create\": 500, \"upsert\": 200, \"body\": \"{\\\"result\\\":{\\\"operation_id\\\":1,\\\"status\\\":\\\"completed\\\"},\\\"status\\\":\\\"ok\\\",\\\"time\\\":0.015897398}\"}"
+  },
+  {
+   "t": "2026-11-29 16:26:54",
+   "offset_s": 221.8,
+   "text": "Fill file removed"
+  },
+  {
+   "t": "2026-11-29 16:26:54",
+   "offset_s": 222.0,
+   "text": "All Qdrant pods ready (0 s after the fix)"
+  }
+ ],
+ "alerts": {
+  "baseline": [],
+  "first_firing": {
+   "QdrantDiskFilling": 165.2,
+   "QdrantDiskFull": 105.1
+  },
+  "first_pending": {
+   "BackupStale": 0.0,
+   "FluxReconcileFailing": 10.0,
+   "PlumblineProberSilent": 0.0,
+   "QdrantDiskFilling": 45.0,
+   "QdrantDiskFull": 45.0,
+   "QdrantPodsMissing": 0.0,
+   "RestoreVerifyStale": 0.0
+  }
+ },
+ "metrics": {
+  "node": "plumbline-worker",
+  "write during the fault": "{\"create\": 500, \"upsert\": 200, \"body\": \"{\\\"result\\\":{\\\"operation_id\\\":1,\\\"status\\\":\\\"completed\\\"},\\\"status\\\":\\\"ok\\\",\\\"time\\\":0.015897398}\"}",
+  "during the fault": {
+   "requests": 1911,
+   "by_outcome": {
+    "200 complete": 1911
+   },
+   "complete": 1911,
+   "degraded": 0,
+   "error_ratio": 0.0,
+   "complete_scored": 1911,
+   "complete_recall_mean": 0.9986,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": null,
+   "complete_p50_ms": 50.6,
+   "complete_p95_ms": 90.2,
+   "complete_p99_ms": 122.5
+  },
+  "Qdrant restarts during the fault": {
+   "qdrant-0": 1,
+   "qdrant-1": 0,
+   "qdrant-2": 0
+  },
+  "whole drill": {
+   "requests": 2732,
+   "by_outcome": {
+    "200 complete": 2732
+   },
+   "complete": 2732,
+   "degraded": 0,
+   "error_ratio": 0.0,
+   "complete_scored": 2732,
+   "complete_recall_mean": 0.9988,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": null,
+   "complete_p50_ms": 50.2,
+   "complete_p95_ms": 91.1,
+   "complete_p99_ms": 128.4
+  },
+  "time to recover after the fix (s)": 0.1
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "299 requests, error ratio 0.0, recall mean 0.9987"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "2732 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "0 degraded answers"
+  },
+  {
+   "name": "QdrantDiskFull fired",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "service stayed available while the disk was full (error ratio at most 5%)",
+   "passed": true,
+   "detail": "0.0"
+  },
+  {
+   "name": "service recovered within 15 minutes of the fix",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "passed": true
+}

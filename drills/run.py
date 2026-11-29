@@ -375,7 +375,12 @@ def drill_disk_full() -> Drill:
         "import json\n"
         "r = q.put('/collections/plumbline_writecheck', json={'vectors': {'size': 1, 'distance': 'Dot'}, 'replication_factor': 3})\n"
         "r2 = q.put('/collections/plumbline_writecheck/points?wait=true', json={'points': [{'id': 1, 'vector': [1.0]}]})\n"
-        "print(json.dumps({'create': r.status_code, 'upsert': r2.status_code, 'body': r2.text[:200]}))\n"
+        "r3 = q.get('/collections/plumbline_writecheck/cluster')\n"
+        "states = []\n"
+        "if r3.status_code == 200:\n"
+        "    c = r3.json()['result']\n"
+        "    states = [s['state'] for s in c.get('local_shards', [])] + [s['state'] for s in c.get('remote_shards', [])]\n"
+        "print(json.dumps({'create': r.status_code, 'upsert': r2.status_code, 'replica_states': states}))\n"
     ).strip()
     d.event(f"Write attempt during the fault: {write}")
     d.metrics["write during the fault"] = write
