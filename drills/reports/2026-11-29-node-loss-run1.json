@@ -1,0 +1,122 @@
+{
+ "drill": "node-loss",
+ "title": "A node is lost",
+ "started": "2026-11-29 16:10:56",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-29 16:11:27",
+   "offset_s": 31.3,
+   "text": "Node plumbline-worker2 killed"
+  },
+  {
+   "t": "2026-11-29 16:15:27",
+   "offset_s": 271.7,
+   "text": "Node plumbline-worker2 started again"
+  },
+  {
+   "t": "2026-11-29 16:15:27",
+   "offset_s": 271.9,
+   "text": "Qdrant disk mounted again on the node"
+  },
+  {
+   "t": "2026-11-29 16:15:54",
+   "offset_s": 298.2,
+   "text": "All Qdrant pods ready (26 s after the node started)"
+  },
+  {
+   "t": "2026-11-29 16:16:09",
+   "offset_s": 313.2,
+   "text": "Strict requests answered complete for 30 s in a row"
+  }
+ ],
+ "alerts": {
+  "baseline": [],
+  "first_firing": {},
+  "first_pending": {
+   "FluxReconcileFailing": 343.0
+  }
+ },
+ "metrics": {
+  "node": "plumbline-worker2",
+  "during the fault": {
+   "requests": 2410,
+   "by_outcome": {
+    "200 complete": 2151,
+    "200 degraded": 1,
+    "503 503": 258
+   },
+   "complete": 2151,
+   "degraded": 1,
+   "error_ratio": 0.1071,
+   "complete_scored": 2151,
+   "complete_recall_mean": 0.9986,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": 0.1,
+   "complete_p50_ms": 51.2,
+   "complete_p95_ms": 87.4,
+   "complete_p99_ms": 128.7
+  },
+  "whole drill": {
+   "requests": 3431,
+   "by_outcome": {
+    "200 complete": 3157,
+    "200 degraded": 3,
+    "429 overloaded": 9,
+    "503 503": 258,
+    "503 incomplete_result": 4
+   },
+   "complete": 3157,
+   "degraded": 3,
+   "error_ratio": 0.0764,
+   "complete_scored": 3157,
+   "complete_recall_mean": 0.9987,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": 0.4333,
+   "complete_p50_ms": 52.4,
+   "complete_p95_ms": 107.2,
+   "complete_p99_ms": 222.2
+  },
+  "time to recover after the node returned (s)": 6.8
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "299 requests, error ratio 0.0, recall mean 0.9987"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "3157 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "3 degraded answers"
+  },
+  {
+   "name": "service stayed available while the node was down (error ratio at most 5%)",
+   "passed": false,
+   "detail": "error ratio 0.1071 over 2410 requests"
+  },
+  {
+   "name": "KubeNodeNotReady fired",
+   "passed": false,
+   "detail": ""
+  },
+  {
+   "name": "QdrantNodeDown fired",
+   "passed": false,
+   "detail": ""
+  },
+  {
+   "name": "service recovered within 15 minutes of the node returning",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "passed": false
+}
