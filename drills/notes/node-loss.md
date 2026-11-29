@@ -13,6 +13,6 @@ Run 2 (`2026-11-29-node-loss-run2.md`, on the 300,000 passage index) showed that
 
 Change made after run 2: the Envoy pods run on the control plane node (`deploy/platform/gateway-config/gateway.yaml`). On the real cluster that is the edge node, which holds the only public address, so the gateway's location matches where traffic enters.
 
-Run 3 (`2026-11-29-node-loss.md`): all assertions passed. While the node was down, 1.5% of requests failed: 7 got no answer and 29 were refused with 503 `incomplete_result` while Qdrant noticed the lost peer; 20 answers that allowed it were marked degraded. KubeNodeNotReady, QdrantNodeDown and QdrantPodsMissing fired. Strict requests were complete again within 30 seconds of the node's return.
+Run 3 (`2026-11-29-node-loss.md`): all assertions passed. While the node was down, 1.5% of requests failed: 7 got no answer and 29 were refused with 503 `incomplete_result` while Qdrant noticed the lost peer; 20 answers that allowed it were marked degraded. KubeNodeNotReady, QdrantNodeDown and QdrantPodsMissing fired. From the moment the node returned, every strict request was answered complete.
 
 What remains: when a peer is lost, some shard queries that Qdrant still routes to it time out (500 ms) before Qdrant marks the peer dead. The API counts those shard keys as missing, which is correct, but the result is a few seconds of 503s for strict requests.
