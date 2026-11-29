@@ -293,9 +293,22 @@ def _release_drill(d: Drill, change_tag: str, image_builder, expect_reason: str)
     # Put the branch back the way it was. Flagger sees the original spec and
     # promotes it after a normal analysis.
     sha = push_head()
-    d.event(f"Branch reset to {sha}; the original release is analysed again")
-    wait_canary({"Succeeded"}, 1200)
-    d.event("Canary for the original release succeeded")
+    d.event(f"Branch reset to {sha}")
+    # The reverted spec equals the last promoted one, so Flagger starts no new
+    # analysis; the canary stays Failed until the next release. Wait until
+    # Flux has applied the revert.
+    wait_for(
+        lambda: (
+            kjson("-n", "plumbline", "get", "deploy", "plumbline-api")["spec"]["template"]["spec"]["containers"][0][
+                "image"
+            ]
+            == before
+        ),
+        600,
+        interval=5,
+        what="revert applied",
+    )
+    d.event("Flux applied the revert; the API deployment matches the primary again")
     time.sleep(10)
     traffic.stop()
     alerts.stop()
