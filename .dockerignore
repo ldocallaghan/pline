@@ -1,6 +1,6 @@
 *
 !plumbline/
-!requirements.txt
+!requirements.lock
 !data/models/minilm-l6-v2/
 !data/models/bge-small-en-v1.5/
 **/__pycache__

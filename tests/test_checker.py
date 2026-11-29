@@ -3,8 +3,6 @@ recall thresholds against exact ground truth."""
 
 import asyncio
 
-import httpx
-
 from plumbline.checker import Settings, run_gate
 from plumbline.recall import ProbeQuery
 
@@ -26,30 +24,25 @@ class FakeGT:
 
 
 def api(behaviour: str):
-    def handler(request: httpx.Request) -> httpx.Response:
-        import json
-
-        assert request.headers.get("x-plumbline-traffic") == "gate"
-        q = BY_TEXT.get(json.loads(request.content)["q"])
+    async def post(url, body, headers, timeout):
+        assert headers.get("X-Plumbline-Traffic") == "gate"
+        q = BY_TEXT.get(body["q"])
         ids = q.gt_ids[:10] if q else list(range(10))
         if behaviour == "drop_best":
             ids = q.gt_ids[1:11] if q else ids
         if behaviour == "one_bad_query" and q and q.qid == "p7":
             ids = q.gt_ids[:7] + [999, 998, 997]
         if behaviour == "mismatch":
-            return httpx.Response(409, json={"error": "model_index_mismatch"})
+            return 409, {"error": "model_index_mismatch"}, {}
         result = "degraded" if behaviour == "degraded" else "complete"
-        return httpx.Response(
-            200, json={"result": result, "index": {"version": "v1"}, "hits": [{"id": i} for i in ids]}
-        )
+        return 200, {"result": result, "index": {"version": "v1"}, "hits": [{"id": i} for i in ids]}, {}
 
-    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return post
 
 
 def gate(behaviour: str, status: str = "ready"):
     async def go():
-        async with api(behaviour) as http:
-            return await run_gate(Settings(), FakeGT(status), http, "http://canary", None, 1)
+        return await run_gate(Settings(), FakeGT(status), api(behaviour), "http://canary", None, 1)
 
     return asyncio.run(go())
 

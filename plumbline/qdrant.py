@@ -7,10 +7,13 @@ requests over every Qdrant node.
 
 from __future__ import annotations
 
+import json
 import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
 from typing import Any
 
-import httpx
 import numpy as np
 
 from plumbline.index import REGISTRY_COLLECTION, IndexManifest, registry_point_id
@@ -20,7 +23,92 @@ class QdrantError(Exception):
     pass
 
 
-def _result(resp: httpx.Response) -> Any:
+@dataclass
+class Response:
+    status_code: int
+    text: str
+
+    def json(self) -> Any:
+        return json.loads(self.text)
+
+
+class TransportError(Exception):
+    pass
+
+
+class _SyncHTTP:
+    """Minimal JSON over HTTP with the standard library."""
+
+    def __init__(self, base_url: str, headers: dict[str, str], timeout: float):
+        self.base_url = base_url.rstrip("/")
+        self.headers = {"Content-Type": "application/json", **headers}
+        self.timeout = timeout
+
+    def request(self, method: str, path: str, json_body: Any = None) -> Response:
+        data = None if json_body is None else json.dumps(json_body).encode()
+        req = urllib.request.Request(self.base_url + path, data=data, method=method, headers=self.headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return Response(resp.status, resp.read().decode())
+        except urllib.error.HTTPError as err:
+            return Response(err.code, err.read().decode(errors="replace"))
+        except (urllib.error.URLError, OSError) as err:
+            raise TransportError(str(err)) from err
+
+    def get(self, path: str) -> Response:
+        return self.request("GET", path)
+
+    def delete(self, path: str) -> Response:
+        return self.request("DELETE", path)
+
+    def post(self, path: str, json: Any = None) -> Response:  # noqa: A002
+        return self.request("POST", path, json)
+
+    def put(self, path: str, json: Any = None) -> Response:  # noqa: A002
+        return self.request("PUT", path, json)
+
+    def patch(self, path: str, json: Any = None) -> Response:  # noqa: A002
+        return self.request("PATCH", path, json)
+
+    def close(self) -> None:
+        return None
+
+
+class _AsyncHTTP:
+    """Minimal JSON over HTTP with aiohttp. Created inside the event loop."""
+
+    def __init__(self, base_url: str, headers: dict[str, str], max_connections: int):
+        import aiohttp
+
+        self._aiohttp = aiohttp
+        self.base_url = base_url.rstrip("/")
+        self._session = aiohttp.ClientSession(
+            headers=headers, connector=aiohttp.TCPConnector(limit=max_connections, keepalive_timeout=30)
+        )
+
+    async def request(self, method: str, path: str, json_body: Any, timeout: float) -> Response:
+        try:
+            async with self._session.request(
+                method,
+                self.base_url + path,
+                json=json_body,
+                timeout=self._aiohttp.ClientTimeout(total=timeout),
+            ) as resp:
+                return Response(resp.status, await resp.text())
+        except self._aiohttp.ClientError as err:
+            raise TransportError(str(err)) from err
+
+    async def get(self, path: str, timeout: float) -> Response:
+        return await self.request("GET", path, None, timeout)
+
+    async def post(self, path: str, json: Any, timeout: float) -> Response:  # noqa: A002
+        return await self.request("POST", path, json, timeout)
+
+    async def aclose(self) -> None:
+        await self._session.close()
+
+
+def _result(resp: Response) -> Any:
     if resp.status_code >= 400:
         try:
             msg = resp.json().get("status", {}).get("error", resp.text)
@@ -33,11 +121,7 @@ def _result(resp: httpx.Response) -> Any:
 class AsyncQdrant:
     def __init__(self, url: str, api_key: str | None = None, max_connections: int = 64):
         headers = {"api-key": api_key} if api_key else {}
-        self._http = httpx.AsyncClient(
-            base_url=url,
-            headers=headers,
-            limits=httpx.Limits(max_connections=max_connections, max_keepalive_connections=max_connections),
-        )
+        self._http = _AsyncHTTP(url, headers, max_connections)
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -86,7 +170,7 @@ class AsyncQdrant:
 class SyncQdrant:
     def __init__(self, url: str, api_key: str | None = None, timeout_s: float = 60.0):
         headers = {"api-key": api_key} if api_key else {}
-        self._http = httpx.Client(base_url=url, headers=headers, timeout=timeout_s)
+        self._http = _SyncHTTP(url, headers, timeout_s)
 
     def close(self) -> None:
         self._http.close()
@@ -187,7 +271,7 @@ class SyncQdrant:
                     )
                 )
                 return
-            except (QdrantError, httpx.TransportError):
+            except (QdrantError, TransportError):
                 if attempt == 4:
                     raise
                 time.sleep(2 * (attempt + 1))

@@ -5,12 +5,12 @@ FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c2
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
-COPY requirements.txt /tmp/requirements.txt
+COPY requirements.lock /tmp/requirements.lock
 # The optional secrets let a build behind a proxy pass a pip.conf and a CA
 # bundle without either entering an image layer.
 RUN --mount=type=secret,id=pipconf,target=/etc/pip.conf,required=false \
     --mount=type=secret,id=ca,target=/etc/ssl/certs/build-ca.pem,required=false \
-    pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
+    pip install --no-deps -r /tmp/requirements.lock && rm /tmp/requirements.lock
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin plumbline
 WORKDIR /app
 COPY plumbline /app/plumbline

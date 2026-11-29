@@ -167,9 +167,10 @@ def qdrant_exec(code: str) -> str:
     """Run Python against Qdrant from inside the checker pod, which holds
     the API key and is allowed through the network policy."""
     wrapper = (
-        "import os, httpx\n"
+        "import os\n"
+        "from plumbline.qdrant import _SyncHTTP\n"
         "from plumbline.secrets import read_secret\n"
-        "q = httpx.Client(base_url=os.environ['PLUMBLINE_QDRANT_URL'], headers={'api-key': read_secret('PLUMBLINE_QDRANT_API_KEY')}, timeout=60)\n"
+        "q = _SyncHTTP(os.environ['PLUMBLINE_QDRANT_URL'], {'api-key': read_secret('PLUMBLINE_QDRANT_API_KEY')}, 60)\n"
         + code
     )
     return kubectl("-n", "plumbline", "exec", "deploy/plumbline-checker", "--", "python", "-c", wrapper)

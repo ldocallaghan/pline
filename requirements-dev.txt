@@ -1,4 +1,6 @@
--r requirements.txt
+-r requirements.lock
+# Test and lint tools. They are not installed in the service images.
+httpx==0.29.0
 pytest==9.2.0
 ruff==0.17.6
 pyyaml==6.0.4

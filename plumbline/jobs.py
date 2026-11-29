@@ -266,7 +266,6 @@ def cmd_restore_verify(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("botocore").setLevel(logging.WARNING)
-    logging.getLogger("httpx").setLevel(logging.WARNING)
     ap = argparse.ArgumentParser(prog="plumbline.jobs")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("load-index")

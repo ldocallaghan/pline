@@ -16,14 +16,15 @@ at zero; an alert fires if it moves.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import random
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
-import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
@@ -74,18 +75,43 @@ class Observation:
     error: str = ""
 
 
+# post(url, json body, headers, timeout) -> (status, parsed body, headers)
+Post = Callable[[str, dict, dict, float], Awaitable[tuple[int, dict, dict]]]
+
+
+def aiohttp_post(session) -> Post:
+    import aiohttp
+
+    async def post(url: str, body: dict, headers: dict, timeout: float) -> tuple[int, dict, dict]:
+        async with session.post(url, json=body, headers=headers, timeout=aiohttp.ClientTimeout(total=timeout)) as r:
+            text = await r.text()
+            try:
+                data = json.loads(text) if text else {}
+            except ValueError:
+                data = {}
+            return r.status, data, dict(r.headers)
+
+    return post
+
+
 class GroundTruth:
     def __init__(self, settings: Settings):
+        from plumbline.qdrant import _AsyncHTTP
+
         headers = {"api-key": settings.qdrant_api_key} if settings.qdrant_api_key else {}
-        self._http = httpx.AsyncClient(base_url=settings.qdrant_url, headers=headers, timeout=10)
+        self._http = _AsyncHTTP(settings.qdrant_url, headers, max_connections=4)
         self._cache: dict[str, tuple[str, list[ProbeQuery]]] = {}
+
+    async def close(self) -> None:
+        await self._http.aclose()
 
     async def get(self, version: str) -> tuple[str, list[ProbeQuery]] | None:
         if version in self._cache:
             return self._cache[version]
         resp = await self._http.post(
             f"/collections/{REGISTRY_COLLECTION}/points",
-            json={"ids": [registry_point_id(version)], "with_payload": True},
+            {"ids": [registry_point_id(version)], "with_payload": True},
+            10,
         )
         if resp.status_code != 200 or not resp.json()["result"]:
             return None
@@ -101,23 +127,19 @@ class GroundTruth:
         return []
 
 
-async def ask(http: httpx.AsyncClient, target: str, text: str, retries: int = 5, gate: bool = False) -> Observation:
+async def ask(post: Post, target: str, text: str, retries: int = 5, gate: bool = False) -> Observation:
     for attempt in range(retries + 1):
         start = time.monotonic()
         try:
             headers = {"X-Plumbline-Traffic": "gate"} if gate else {}
-            resp = await http.post(f"{target}/v1/search", json={"q": text, "k": 10}, headers=headers, timeout=5)
-        except httpx.HTTPError as exc:
+            status, body, resp_headers = await post(f"{target}/v1/search", {"q": text, "k": 10}, headers, 5)
+        except Exception as exc:  # noqa: BLE001
             return Observation(0, "transport_error", "", error=type(exc).__name__, took_s=time.monotonic() - start)
         took = time.monotonic() - start
-        if resp.status_code == 429 and attempt < retries:
-            await asyncio.sleep(min(2.0, float(resp.headers.get("Retry-After", "1"))))
+        if status == 429 and attempt < retries:
+            await asyncio.sleep(min(2.0, float(resp_headers.get("Retry-After", "1"))))
             continue
-        try:
-            body = resp.json()
-        except ValueError:
-            body = {}
-        if resp.status_code == 200:
+        if status == 200:
             return Observation(
                 200,
                 body.get("result", ""),
@@ -125,12 +147,12 @@ async def ask(http: httpx.AsyncClient, target: str, text: str, retries: int = 5,
                 [int(h["id"]) for h in body.get("hits", [])],
                 took,
             )
-        return Observation(resp.status_code, body.get("error", "error"), body.get("index_version", ""), took_s=took)
+        return Observation(status, body.get("error", "error"), body.get("index_version", ""), took_s=took)
     return Observation(429, "overloaded", "", took_s=0.0)
 
 
 async def run_gate(
-    settings: Settings, gt: GroundTruth, http: httpx.AsyncClient, target: str, n: int | None, seed: int
+    settings: Settings, gt: GroundTruth, http: Post, target: str, n: int | None, seed: int
 ) -> tuple[bool, dict]:
     # The gate needs the ground truth for the index version the canary
     # serves, so it asks once and reads that version from the answer.
@@ -180,7 +202,7 @@ async def run_gate(
     return ok, report
 
 
-async def prober(settings: Settings, gt: GroundTruth, http: httpx.AsyncClient) -> None:
+async def prober(settings: Settings, gt: GroundTruth, http: Post) -> None:
     if not settings.probe_target or settings.probe_rps <= 0:
         return
     rng = random.Random()
@@ -238,8 +260,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        import aiohttp
+
         gt = GroundTruth(settings)
-        http = httpx.AsyncClient(limits=httpx.Limits(max_connections=32))
+        session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=32))
+        http = aiohttp_post(session)
         app.state.gt = gt
         app.state.http = http
         task = asyncio.create_task(prober(settings, gt, http))
@@ -247,7 +272,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             task.cancel()
-            await http.aclose()
+            await session.close()
+            await gt.close()
 
     app = FastAPI(title="Plumbline checker", lifespan=lifespan, docs_url=None, redoc_url=None)
 
@@ -295,7 +321,6 @@ def main() -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)
     uvicorn.run(
         create_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")), access_log=False, log_level="warning"
     )

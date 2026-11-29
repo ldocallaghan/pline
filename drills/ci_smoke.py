@@ -54,9 +54,10 @@ def main() -> int:
         "--",
         "python",
         "-c",
-        "import httpx,json;r=httpx.post('http://localhost:8080/gate/recall',"
-        "json={'name':'ci','namespace':'plumbline','metadata':{'target':'http://plumbline-api-primary.plumbline:8080'}},timeout=120);"
-        "print(r.status_code, json.dumps(r.json()))",
+        "from plumbline.qdrant import _SyncHTTP;"
+        "r=_SyncHTTP('http://localhost:8080',{},120).post('/gate/recall',"
+        "{'name':'ci','namespace':'plumbline','metadata':{'target':'http://plumbline-api-primary.plumbline:8080'}});"
+        "print(r.status_code, r.text)",
     ).strip()
     print("gate:", gate)
     if not gate.startswith("200"):
