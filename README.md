@@ -90,7 +90,7 @@ Then:
 ### Build the index
 
 ```
-.venv/bin/python pipeline/harvest.py --out data/arxiv --limit 400000      # about 2 hours, at arXiv's rate limit
+.venv/bin/python pipeline/harvest.py --out data/arxiv --limit 400000      # about 1 hour, at arXiv's rate limit
 .venv/bin/python pipeline/fetch_model.py minilm-l6-v2 --out data/models
 .venv/bin/python pipeline/embed_corpus.py --records data/arxiv/records.jsonl --state data/arxiv/state.json \
   --model data/models/minilm-l6-v2 --out data/emb/minilm-l6-v2 --limit 320000
