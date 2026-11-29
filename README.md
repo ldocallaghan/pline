@@ -6,7 +6,7 @@ Each answer says which model embedded the query, which index version it searched
 
 - Design and the reason for each decision: [DESIGN.md](DESIGN.md)
 - One runbook entry per alert: [RUNBOOK.md](RUNBOOK.md)
-- Drill reports: [drills/reports](drills/reports)
+- Drill reports: [drills/reports](drills/reports), with failed runs kept
 - Load test results: [loadtest/RESULTS.md](loadtest/RESULTS.md)
 - Versions and licences: [docs/versions.md](docs/versions.md)
 
@@ -19,17 +19,42 @@ Not live yet. Milestone 2 adds the public API, the status page and the cost page
 ```
 curl -s -X POST http://localhost:8080/v1/search \
   -H 'Content-Type: application/json' \
-  -d '{"q": "graph neural networks for molecules", "k": 10}'
+  -d '{"q": "graph neural networks for molecules", "k": 2}'
 ```
+
+A response recorded from the local cluster on 29 November 2026 (abstracts shortened here):
 
 ```
 {
   "result": "complete",
   "missing_shards": [],
-  "model": {"name": "minilm-l6-v2", "fingerprint": "sha256:e3dc6cb6..."},
-  "index": {"version": "<build>-me3dc6cb60a80", "model_fingerprint": "sha256:e3dc6cb6..."},
-  "took_ms": 21.4,
-  "hits": [{"id": 1234, "score": 0.61, "arxiv_id": "...", "url": "https://arxiv.org/abs/...", "title": "...", "abstract": "..."}]
+  "model": {
+    "name": "minilm-l6-v2",
+    "fingerprint": "sha256:e3dc6cb60a802be9499f6daecce58112892111952974b8c1ae154a3592b73654"
+  },
+  "index": {
+    "version": "20261129a-me3dc6cb60a80",
+    "model_fingerprint": "sha256:e3dc6cb60a802be9499f6daecce58112892111952974b8c1ae154a3592b73654"
+  },
+  "took_ms": 42.51,
+  "hits": [
+    {
+      "id": 239388,
+      "score": 0.794292,
+      "arxiv_id": "2002.09518",
+      "url": "https://arxiv.org/abs/2002.09518",
+      "title": "Memory-Based Graph Networks",
+      "abstract": "Graph neural networks (GNNs) are a class of deep models that operate o..."
+    },
+    {
+      "id": 208932,
+      "score": 0.778189,
+      "arxiv_id": "1909.00259",
+      "url": "https://arxiv.org/abs/1909.00259",
+      "title": "Gated Graph Recursive Neural Networks for Molecular Property Prediction",
+      "abstract": "Molecule property prediction is a fundamental problem for computer-aid..."
+    }
+  ]
 }
 ```
 
@@ -45,7 +70,7 @@ curl -s -X POST http://localhost:8080/v1/search \
 
 ## Run it locally
 
-Needs Docker, Python 3.13, about 12 GB of free memory and 20 GB of disk. Linux or macOS.
+Needs Docker, Python 3.13, about 10 GB of free memory and 45 GB of disk. On the build machine the running cluster used 8.1 GB of memory, and Docker volumes, images and data took about 42 GB. Linux or macOS.
 
 ```
 scripts/up.sh
