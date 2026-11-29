@@ -122,6 +122,8 @@ def build_variant(tag: str, patch: str | None, model: str = "minilm-l6-v2") -> s
                 "--network",
                 "host",
                 "--secret",
+                f"id=aptconf,src={ROOT}/.out/apt.conf",
+                "--secret",
                 f"id=pipconf,src={ROOT}/.out/pip.conf",
                 "--secret",
                 "id=ca,src=/root/.ccr/ca-bundle.crt",
