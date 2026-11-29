@@ -81,7 +81,7 @@ class ShardVerifier:
                 self._last_ok[key] = time.monotonic()
                 self._last_bad.pop(key, None)
             else:
-                self._last_bad[key] = f"count {n} != {expected}"
+                self._last_bad[key] = f"count: {n} != {expected}"
                 self._last_ok.pop(key, None)
 
         await asyncio.gather(*(one(k) for k in self._m.shard_keys))

@@ -251,6 +251,8 @@ def create_app(settings: Settings | None = None, embedder=None, client=None) -> 
             for key, took in outcome.shard_latency_s.items():
                 metrics.SHARD_LATENCY.labels(key).observe(took)
             for key, reason in outcome.reasons.items():
+                # The label keeps the reason's class only, so its values stay
+                # bounded (error, short, count, not yet verified, ...).
                 metrics.SHARD_FAILURES.labels(key, reason.split(":")[0]).inc()
 
             m = s.manifest
