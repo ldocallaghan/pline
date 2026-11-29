@@ -21,6 +21,8 @@ Plumbline answers `POST /v1/search {"q": "...", "k": 10}` over 300,000 arXiv com
 | Three nodes | Qdrant's consensus needs a majority of peers, and two replicas of each shard key must sit on different nodes. Three is the smallest count that tolerates the loss of one node. | Three servers' rent. |
 | Data nodes without public addresses | The database, dashboards and admin interfaces cannot be reached from the internet because nothing on those nodes has a public address. It also saves two IPv4 charges. | All egress from the data nodes depends on the edge node. If the edge node is lost, the data nodes cannot pull new images until it returns. |
 | k3s on the real cluster, kind locally | k3s runs the control plane in one process on a 4 GB server. kind runs real Kubernetes nodes in containers on a laptop. | The two distributions differ in small ways (storage class, load balancer). The manifests keep those differences in the overlays. |
+| Monitoring on the control plane node | Losing a worker must not take alerting with it (found in the node loss drill). On the real cluster this is the edge node; if it is lost, the public endpoint goes too, and the outside probe records that. | Prometheus, Alertmanager and kube-state-metrics compete with the k3s server for the edge node's memory. |
+| Gateway retries and passive ejection | A search has no side effects, so a request whose connection failed is retried on another pod, and a pod that refuses connections is taken out of rotation for 30 seconds. Answers from the API, 503 and 429 included, do not count against a pod. | Up to two extra attempts per request when a pod is lost. |
 | OpenTofu | Terraform has been under the Business Source Licence since version 1.6, which is not an open-source licence. OpenTofu is MPL-2.0 and reads the same configuration language. It also encrypts state and plan files, which matters here because the state holds the k3s join token. | A smaller provider ecosystem than Terraform. The two providers used here (hcloud, random) are published for both. |
 
 ## Replication and consistency
@@ -72,17 +74,20 @@ A new index goes through the same path: `scripts/index.sh` builds it, loads it w
 
 | Decision | Reason | Cost |
 |---|---|---|
-| Gate before traffic | A release that returns wrong passages with status 200 looks healthy to error and latency checks. Only recall against ground truth catches it. | About 20 seconds per release for 500 queries. |
+| The gate stays within admission limits | It sends 2 queries at a time (two canary pods, one search each) and retries 429 answers after their Retry-After time. A gate that sent 4 at a time failed a good release on its own refusals. | None measured. |
+| Gate before traffic | A release that returns wrong passages with status 200 looks healthy to error and latency checks. Only recall against ground truth catches it. | 18 seconds per release for 500 queries (measured on the promotion of index 20261129a). |
 | Exact ground truth by brute force | Recall is measured against the true nearest neighbours, so the measure does not depend on the system it measures. | Ground truth must be recomputed for each index build. It takes seconds at this size. |
 | Ties at the boundary | A returned passage counts if it is in the exact top 10, or in the next 5 with a score within 1e-5 of the 10th. Scores reported by the service are never used, so a service that returns wrong passages with made-up scores cannot pass. | Five extra neighbours stored per probe query. |
 
 ## Overload behaviour
 
-Each API pod admits at most 4 searches at a time. Up to 8 more may wait, each for at most 100 ms. Anything beyond that is refused at once with **429** and a `Retry-After` value of 1 to 5 seconds. The gateway adds a limit of 400 requests a second per Envoy replica to stop floods; it sits above the service's capacity so that admission control decides which requests to refuse.
+Each API pod admits 1 search at a time. One more may wait, for at most 25 ms. Anything beyond that is refused at once with **429** and a `Retry-After` value of 1 to 5 seconds. The gateway adds a limit of 400 requests a second per Envoy replica to stop floods; it sits above the service's capacity so that admission control decides which requests to refuse.
+
+These limits came from load tests on the local machine (`loadtest/RESULTS.md`). The first limits (4 in flight and 8 queued per pod) let admitted requests reach p95 490 ms once the CPU was saturated; 2 and 2 gave about 200 ms; 1 and 1 kept p95 at or below 133 ms up to 100 requests a second offered, with throughput at 28 complete answers a second.
 
 | Decision | Reason | Cost |
 |---|---|---|
-| Refuse early, with a short queue | Accepted requests keep to the latency target because the queue never holds more than about one service time of work. | Some requests are refused that a longer queue would have served late. |
+| Refuse early, with a short queue | Accepted requests keep to the latency target because little work waits for CPU. | At 70% of capacity, 3.9% of requests were refused because bursts found both slots taken. An adaptive limit that follows measured latency would refuse fewer; it is not built yet. |
 | No CPU limit on API pods | CPU throttling adds latency in bursts, and admission control already bounds the work a pod takes on. | A pod can use spare CPU on its node, so capacity measured on an idle node can be higher than on a busy one. |
 
 Measured capacity and the overload drill: `loadtest/RESULTS.md` and `drills/reports/*-overload.md`.
@@ -96,7 +101,7 @@ A scheduled job restores the latest backup into a scratch Qdrant in its own name
 | Decision | Reason | Cost |
 |---|---|---|
 | A logical export of the points | Qdrant snapshots in distributed mode are per shard and per node, and restoring them needs the same shard layout. The logical export restores into any Qdrant, including a single scratch peer, and the restore uses the same code as an index load. | The index graph is rebuilt on restore, which is slower than loading a snapshot. Measured time: `drills/reports/*-index-restore.md`. |
-| Backups every 6 hours, verification daily | The index changes only when a new version is loaded, so backups protect against loss of the store. There are no recent writes to lose between backups. | Storage for several copies (about 0.6 GB each). |
+| Backups every 6 hours, verification daily | The index changes only when a new version is loaded, so backups protect against loss of the store. There are no recent writes to lose between backups. | Storage for several copies: the 300,000 passage artefact is 584 MB. |
 | Off-cluster store | A backup in the same cluster is lost with the cluster. Locally, SeaweedFS stands in for it in its own namespace; on the real cluster the store is Hetzner Object Storage. | One more service to pay for. |
 
 ## What the probe can and cannot see
@@ -133,6 +138,11 @@ The query travels in the request body, so it is not in any URL or access log. Th
 - **Gateway unreachable from the host.** Envoy Gateway's Service used `externalTrafficPolicy: Local`, and the kind node that maps the host port runs no Envoy pod. Changed to `Cluster` on the local cluster.
 - **Good releases 0.1.1 and 0.1.2 rolled back on latency.** For 0.1.1 the recall gate's burst counted as user latency (688 ms p95). For 0.1.2 the host was saturated by the corpus embedding job (load average 17 on 4 CPUs), and every pod, the primary included, was slow (215 ms canary p95, 237 ms overall). Fixes: gate traffic labelled and filtered; latency measured again on an idle host.
 - **Checker reported a model mismatch.** The checker imported the API's metrics module, which registered the API's gauges with a value of 0. It now defines its own constants.
+- **Flux held every app change back for about 20 minutes.** Changing the Pushgateway from a rolling update to Recreate failed server-side validation, and everything that depends on monitoring waited. The alert meant to catch this counted controller errors, which Flux does not raise for a failed apply, so it did not fire. Fixes: a rolling update with no surge for the Pushgateway, and an alert on Flux objects that stay not ready (kube-state-metrics custom resource metrics).
+- **Node loss drill, run 1, failed two assertions.** 10.7% of requests failed while a node was down, all bare 503s from Envoy sending to the lost API pod; and no alert fired because Prometheus ran on the lost node. Fixes: gateway retries on connection failure, passive ejection of failing pods, monitoring on the control plane node. See `drills/notes/node-loss.md`.
+- **A failed canary kept two idle pods.** Flagger scaled the canary to zero; Flux set it back to the manifest's `replicas: 2`. Fix: the replica count moved to a HorizontalPodAutoscaler that Flagger reads.
+- **The local backup store ran out of memory** during a 584 MB artefact upload (OOMKilled at 1 GiB). Fixes: a 2 GiB limit and two upload parts in flight.
+- **Admission limits were too loose for shared CPU**, and then the gate tripped the tighter limits. See "Overload behaviour".
 - **Two MPL-2.0 libraries in the image.** httpx needs certifi, and tokenizers pulls in tqdm through its optional model-hub client. The service now uses aiohttp and the standard library, and installs a full lock file without optional chains.
 
 ## What was left out
