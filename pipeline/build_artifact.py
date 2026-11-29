@@ -59,9 +59,9 @@ def main() -> int:
     ap.add_argument("--probe-size", type=int, default=500)
     ap.add_argument("--shards", type=int, default=6)
     ap.add_argument("--replication-factor", type=int, default=2)
-    ap.add_argument("--hnsw-m", type=int, default=16)
-    ap.add_argument("--hnsw-ef-construct", type=int, default=128)
-    ap.add_argument("--search-ef", type=int, default=128)
+    ap.add_argument("--hnsw-m", type=int, default=32)
+    ap.add_argument("--hnsw-ef-construct", type=int, default=256)
+    ap.add_argument("--search-ef", type=int, default=int(os.environ.get("SEARCH_EF", "256")))
     ap.add_argument("--limit", type=int, default=0, help="use only the first N passages")
     args = ap.parse_args()
 
