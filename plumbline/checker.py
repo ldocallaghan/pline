@@ -29,10 +29,13 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
 from plumbline.index import REGISTRY_COLLECTION, registry_point_id
-from plumbline.metrics import LATENCY_BUCKETS
 from plumbline.recall import ProbeQuery, load_probe, recall_at_k, summarise
 
 log = logging.getLogger("plumbline.checker")
+
+# Defined here so the checker does not import the API's metrics module,
+# which would register the API's gauges in this process.
+LATENCY_BUCKETS = (0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 2.0, 5.0)
 
 PROBE_REQUESTS = Counter("plumbline_probe_requests_total", "Prober requests by outcome.", ["outcome"])
 PROBE_LATENCY = Histogram("plumbline_probe_duration_seconds", "Prober request duration.", buckets=LATENCY_BUCKETS)
