@@ -12,6 +12,7 @@ id, title, abstract, categories, datestamp.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -43,7 +44,8 @@ def fetch(params: dict[str, str]) -> bytes:
                 time.sleep(max(wait, 10))
                 continue
             raise
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
+            # Connection resets and timeouts: wait and try again.
             time.sleep(15 * (attempt + 1))
     raise RuntimeError(f"giving up on {url}")
 
