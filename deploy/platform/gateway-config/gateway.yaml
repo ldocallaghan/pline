@@ -23,6 +23,9 @@ spec:
       envoyService:
         name: public-gateway
         type: NodePort
+        # kind maps the host port to the control plane node, which runs no
+        # Envoy pod, so traffic must be allowed to cross nodes.
+        externalTrafficPolicy: Cluster
         patch:
           type: StrategicMerge
           value:
