@@ -1,8 +1,13 @@
-# Default gitleaks rules, with one path allowed: the file of published
-# sha256 hashes of the model files, which the generic key rule matches.
+# Default gitleaks rules with two narrow exceptions, both public values that
+# the generic key rule matches.
 [extend]
 useDefault = true
 
 [[allowlists]]
 description = "sha256 hashes of public model files"
 paths = ['''^pipeline/model_hashes\.json$''']
+
+[[allowlists]]
+description = "local image references in drill reports, such as plumbline-api:0.1.4-bad-ranking"
+regexTarget = "match"
+regexes = ['''plumbline-api:[0-9]+\.[0-9]+\.[0-9]+-[a-z0-9.-]+''']
