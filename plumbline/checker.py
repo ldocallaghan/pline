@@ -100,11 +100,12 @@ class GroundTruth:
         return []
 
 
-async def ask(http: httpx.AsyncClient, target: str, text: str, retries: int = 5) -> Observation:
+async def ask(http: httpx.AsyncClient, target: str, text: str, retries: int = 5, gate: bool = False) -> Observation:
     for attempt in range(retries + 1):
         start = time.monotonic()
         try:
-            resp = await http.post(f"{target}/v1/search", json={"q": text, "k": 10}, timeout=5)
+            headers = {"X-Plumbline-Traffic": "gate"} if gate else {}
+            resp = await http.post(f"{target}/v1/search", json={"q": text, "k": 10}, headers=headers, timeout=5)
         except httpx.HTTPError as exc:
             return Observation(0, "transport_error", "", error=type(exc).__name__, took_s=time.monotonic() - start)
         took = time.monotonic() - start
@@ -133,7 +134,7 @@ async def run_gate(
     # The gate needs the ground truth for the index version the canary
     # serves, so it asks once and reads that version from the answer.
     first_text = (await gt.any_queries() or [ProbeQuery("x", "neural networks", [], [])])[0].text
-    first = await ask(http, target, first_text)
+    first = await ask(http, target, first_text, gate=True)
     if first.status != 200:
         return False, {"reason": f"canary answered {first.status} {first.result}"}
     entry = await gt.get(first.index_version)
@@ -146,7 +147,7 @@ async def run_gate(
 
     async def one(q: ProbeQuery) -> tuple[ProbeQuery, Observation]:
         async with sem:
-            return q, await ask(http, target, q.text)
+            return q, await ask(http, target, q.text, gate=True)
 
     results = await asyncio.gather(*(one(q) for q in queries))
     recalls: list[float] = []

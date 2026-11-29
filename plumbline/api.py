@@ -294,8 +294,11 @@ def create_app(settings: Settings | None = None, embedder=None, client=None) -> 
                 },
             )
         finally:
-            metrics.REQUESTS.labels(str(code), result).inc()
-            metrics.LATENCY.labels(result).observe(time.monotonic() - start)
+            # Promotion gate requests are labelled so that canary analysis and
+            # the service objectives count user traffic only.
+            traffic = "gate" if request.headers.get("x-plumbline-traffic") == "gate" else "user"
+            metrics.REQUESTS.labels(str(code), result, traffic).inc()
+            metrics.LATENCY.labels(result, traffic).observe(time.monotonic() - start)
 
     return app
 

@@ -4,13 +4,13 @@ LATENCY_BUCKETS = (0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.
 
 REQUESTS = Counter(
     "plumbline_requests_total",
-    "Search requests by HTTP status code and result.",
-    ["code", "result"],
+    "Search requests by HTTP status code, result and traffic source (user or gate).",
+    ["code", "result", "traffic"],
 )
 LATENCY = Histogram(
     "plumbline_request_duration_seconds",
-    "Search request duration by result.",
-    ["result"],
+    "Search request duration by result and traffic source.",
+    ["result", "traffic"],
     buckets=LATENCY_BUCKETS,
 )
 EMBED_LATENCY = Histogram("plumbline_embed_duration_seconds", "Query embedding duration.", buckets=LATENCY_BUCKETS)

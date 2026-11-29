@@ -8,7 +8,9 @@ import httpx
 from plumbline.checker import Settings, run_gate
 from plumbline.recall import ProbeQuery
 
-QUERIES = [ProbeQuery(f"p{i}", f"query {i}", list(range(i, i + 15)), [1.0 - 0.01 * j for j in range(15)]) for i in range(40)]
+QUERIES = [
+    ProbeQuery(f"p{i}", f"query {i}", list(range(i, i + 15)), [1.0 - 0.01 * j for j in range(15)]) for i in range(40)
+]
 BY_TEXT = {q.text: q for q in QUERIES}
 
 
@@ -27,6 +29,7 @@ def api(behaviour: str):
     def handler(request: httpx.Request) -> httpx.Response:
         import json
 
+        assert request.headers.get("x-plumbline-traffic") == "gate"
         q = BY_TEXT.get(json.loads(request.content)["q"])
         ids = q.gt_ids[:10] if q else list(range(10))
         if behaviour == "drop_best":
@@ -36,7 +39,9 @@ def api(behaviour: str):
         if behaviour == "mismatch":
             return httpx.Response(409, json={"error": "model_index_mismatch"})
         result = "degraded" if behaviour == "degraded" else "complete"
-        return httpx.Response(200, json={"result": result, "index": {"version": "v1"}, "hits": [{"id": i} for i in ids]})
+        return httpx.Response(
+            200, json={"result": result, "index": {"version": "v1"}, "hits": [{"id": i} for i in ids]}
+        )
 
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
