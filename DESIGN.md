@@ -21,7 +21,7 @@ Plumbline answers `POST /v1/search {"q": "...", "k": 10}` over 300,000 arXiv com
 | Three nodes | Qdrant's consensus needs a majority of peers, and two replicas of each shard key must sit on different nodes. Three is the smallest count that tolerates the loss of one node. | Three servers' rent. |
 | Data nodes without public addresses | The database, dashboards and admin interfaces cannot be reached from the internet because nothing on those nodes has a public address. It also saves two IPv4 charges. | All egress from the data nodes depends on the edge node. If the edge node is lost, the data nodes cannot pull new images until it returns. |
 | k3s on the real cluster, kind locally | k3s runs the control plane in one process on a 4 GB server. kind runs real Kubernetes nodes in containers on a laptop. | The two distributions differ in small ways (storage class, load balancer). The manifests keep those differences in the overlays. |
-| Monitoring on the control plane node | Losing a worker must not take alerting with it (found in the node loss drill). On the real cluster this is the edge node; if it is lost, the public endpoint goes too, and the outside probe records that. | Prometheus, Alertmanager and kube-state-metrics compete with the k3s server for the edge node's memory. |
+| Monitoring and Envoy on the control plane node | Losing a worker must not take alerting or a gateway pod with it (both found in the node loss drill). On the real cluster this is the edge node; if it is lost, the public endpoint goes too, and the outside probe records that. | Prometheus, Alertmanager and kube-state-metrics compete with the k3s server for the edge node's memory. |
 | Gateway retries and passive ejection | A search has no side effects, so a request whose connection failed is retried on another pod, and a pod that refuses connections is taken out of rotation for 30 seconds. Answers from the API, 503 and 429 included, do not count against a pod. | Up to two extra attempts per request when a pod is lost. |
 | OpenTofu | Terraform has been under the Business Source Licence since version 1.6, which is not an open-source licence. OpenTofu is MPL-2.0 and reads the same configuration language. It also encrypts state and plan files, which matters here because the state holds the k3s join token. | A smaller provider ecosystem than Terraform. The two providers used here (hcloud, random) are published for both. |
 
@@ -74,8 +74,8 @@ A new index goes through the same path: `scripts/index.sh` builds it, loads it w
 
 | Decision | Reason | Cost |
 |---|---|---|
-| The gate stays within admission limits | It sends 2 queries at a time (two canary pods, one search each) and retries 429 answers after their Retry-After time. A gate that sent 4 at a time failed a good release on its own refusals. | None measured. |
-| Gate before traffic | A release that returns wrong passages with status 200 looks healthy to error and latency checks. Only recall against ground truth catches it. | 18 seconds per release for 500 queries (measured on the promotion of index 20261129a). |
+| The gate stays within admission limits | It sends one query at a time and retries 429 answers after their Retry-After time; Flagger waits up to 300 seconds for it. A gate that sent 4 at a time failed a good release on its own refusals, and one that sent 2 at a time stopped a slow release by running out of time before the latency check could. | The gate takes longer on each release. |
+| Gate before traffic | A release that returns wrong passages with status 200 looks healthy to error and latency checks. Only recall against ground truth catches it. | 18 seconds per release for 500 queries at 4 at a time (measured on the promotion of index 20261129a); one at a time takes longer. |
 | Exact ground truth by brute force | Recall is measured against the true nearest neighbours, so the measure does not depend on the system it measures. | Ground truth must be recomputed for each index build. It takes seconds at this size. |
 | Ties at the boundary | A returned passage counts if it is in the exact top 10, or in the next 5 with a score within 1e-5 of the 10th. Scores reported by the service are never used, so a service that returns wrong passages with made-up scores cannot pass. | Five extra neighbours stored per probe query. |
 
@@ -143,6 +143,10 @@ The query travels in the request body, so it is not in any URL or access log. Th
 - **A failed canary kept two idle pods.** Flagger scaled the canary to zero; Flux set it back to the manifest's `replicas: 2`. Fix: the replica count moved to a HorizontalPodAutoscaler that Flagger reads.
 - **The local backup store ran out of memory** during a 584 MB artefact upload (OOMKilled at 1 GiB). Fixes: a 2 GiB limit and two upload parts in flight.
 - **Admission limits were too loose for shared CPU**, and then the gate tripped the tighter limits. See "Overload behaviour".
+- **Node loss drill, run 2,** failed again at 11.8%: the lost worker also ran one of the two Envoy pods. Fix: Envoy runs on the control plane node. Run 3 passed with 1.5%.
+- **Bad release drill, runs 1 and 2:** the slow release was stopped by the recall gate's time limit, not the latency check. Fix: the gate sends one query at a time and has 300 seconds. Run 3 stopped it on latency.
+- **The canary failure alert could never fire.** Prometheus moves a scraped metric's own `namespace` label to `exported_namespace`, and the alert filtered on `namespace`. Found on a dashboard screenshot. Fix: filter on `exported_namespace`.
+- **Shard failure reasons carried counts in a metric label**, so the label had no bound. Fix: the label keeps only the reason's class.
 - **Two MPL-2.0 libraries in the image.** httpx needs certifi, and tokenizers pulls in tqdm through its optional model-hub client. The service now uses aiohttp and the standard library, and installs a full lock file without optional chains.
 
 ## What was left out
