@@ -213,7 +213,7 @@ spec:
       - name: recall-gate
         type: pre-rollout
         url: http://plumbline-checker.plumbline:8080/gate/recall
-        timeout: 120s
+        timeout: 300s
         metadata:
           target: http://plumbline-api-canary.plumbline:8080
       # At every step: a sample of 50 probe queries.

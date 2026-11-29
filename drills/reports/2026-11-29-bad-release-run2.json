@@ -1,0 +1,227 @@
+{
+ "drill": "bad-release",
+ "title": "A bad API release is deployed",
+ "started": "2026-11-29 19:16:36",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-29 19:17:07",
+   "offset_s": 31.5,
+   "text": "Built and pushed localhost:5001/plumbline-api:0.1.4-bad-ranking"
+  },
+  {
+   "t": "2026-11-29 19:17:08",
+   "offset_s": 32.4,
+   "text": "Release commit d5e4094 pushed to the branch the cluster follows"
+  },
+  {
+   "t": "2026-11-29 19:18:35",
+   "offset_s": 119.1,
+   "text": "Flagger started the canary analysis (Progressing)"
+  },
+  {
+   "t": "2026-11-29 19:20:05",
+   "offset_s": 208.9,
+   "text": "Canary finished: Failed"
+  },
+  {
+   "t": "2026-11-29 19:20:05",
+   "offset_s": 209.7,
+   "text": "Branch reset to 1920ee0"
+  },
+  {
+   "t": "2026-11-29 19:21:12",
+   "offset_s": 275.9,
+   "text": "Flux applied the revert; the API deployment matches the primary again"
+  },
+  {
+   "t": "2026-11-29 19:21:22",
+   "offset_s": 285.9,
+   "text": "Release A finished; starting release B"
+  },
+  {
+   "t": "2026-11-29 19:21:58",
+   "offset_s": 322.8,
+   "text": "Built and pushed localhost:5001/plumbline-api:0.1.4-slow"
+  },
+  {
+   "t": "2026-11-29 19:21:59",
+   "offset_s": 323.5,
+   "text": "Release commit 2f6c13b pushed to the branch the cluster follows"
+  },
+  {
+   "t": "2026-11-29 19:23:04",
+   "offset_s": 388.4,
+   "text": "Flagger started the canary analysis (Progressing)"
+  },
+  {
+   "t": "2026-11-29 19:27:33",
+   "offset_s": 656.9,
+   "text": "Canary finished: Failed"
+  },
+  {
+   "t": "2026-11-29 19:27:34",
+   "offset_s": 658.0,
+   "text": "Branch reset to 1920ee0"
+  },
+  {
+   "t": "2026-11-29 19:28:40",
+   "offset_s": 724.2,
+   "text": "Flux applied the revert; the API deployment matches the primary again"
+  }
+ ],
+ "alerts": {
+  "baseline": [],
+  "first_firing": {},
+  "first_pending": {
+   "FluxReconcileFailing": 336.0
+  }
+ },
+ "metrics": {
+  "release A": {
+   "primary image before": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2",
+   "canary phase": "Failed",
+   "minutes from push to rollback": 3.0,
+   "canary conditions": [
+    "Canary analysis failed, Deployment scaled to zero."
+   ],
+   "Flagger events": [
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"reason\":\"canary answered 409 model_index_mismatch\"}",
+    "Rolling back plumbline-api.plumbline failed checks threshold reached 2",
+    "Canary failed! Scaling down plumbline-api.plumbline",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8992,\"min\":0.7,\"below_threshold\":1},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8994,\"min\":0.8,\"below_threshold\":0},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed POST http://plumbline-checker.plumbline:8080/gate/recall giving up after 1 attempt(s): Post \"http://plumbline-checker.plumbline:8080/gate/recall\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8996,\"min\":0.8,\"below_threshold\":0},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8994,\"min\":0.7,\"below_threshold\":1},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}"
+   ],
+   "user traffic": {
+    "requests": 2859,
+    "by_outcome": {
+     "200 complete": 2773,
+     "429 overloaded": 86
+    },
+    "complete": 2773,
+    "degraded": 0,
+    "error_ratio": 0.0,
+    "complete_scored": 2773,
+    "complete_recall_mean": 0.9987,
+    "complete_recall_min": 0.8,
+    "complete_below_threshold": 0,
+    "degraded_recall_mean": null,
+    "complete_p50_ms": 45.2,
+    "complete_p95_ms": 82.6,
+    "complete_p99_ms": 113.1
+   }
+  },
+  "release B": {
+   "primary image before": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2",
+   "canary phase": "Failed",
+   "minutes from push to rollback": 5.6,
+   "canary conditions": [
+    "Canary analysis failed, Deployment scaled to zero."
+   ],
+   "Flagger events": [
+    "Starting canary analysis for plumbline-api.plumbline",
+    "Rolling back plumbline-api.plumbline failed checks threshold reached 2",
+    "Canary failed! Scaling down plumbline-api.plumbline",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8992,\"min\":0.7,\"below_threshold\":1},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8994,\"min\":0.8,\"below_threshold\":0},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed POST http://plumbline-checker.plumbline:8080/gate/recall giving up after 1 attempt(s): Post \"http://plumbline-checker.plumbline:8080/gate/recall\": context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8996,\"min\":0.8,\"below_threshold\":0},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}",
+    "Halt plumbline-api.plumbline advancement pre-rollout check recall-gate failed {\"pass\":false,\"index_version\":\"20261129a-me3dc6cb60a80\",\"queries\":500,\"recall\":{\"n\":500,\"mean\":0.8994,\"min\":0.7,\"below_threshold\":1},\"problems\":{},\"versions_seen\":[\"20261129a-me3dc6cb60a80\"],\"thresholds\":{\"mean\":0.97,\"per_query\":0.8}}"
+   ],
+   "user traffic": {
+    "requests": 4483,
+    "by_outcome": {
+     "200 complete": 4390,
+     "429 overloaded": 93
+    },
+    "complete": 4390,
+    "degraded": 0,
+    "error_ratio": 0.0,
+    "complete_scored": 4390,
+    "complete_recall_mean": 0.9988,
+    "complete_recall_min": 0.8,
+    "complete_below_threshold": 0,
+    "degraded_recall_mean": null,
+    "complete_p50_ms": 41.5,
+    "complete_p95_ms": 72.6,
+    "complete_p99_ms": 98.3
+   }
+  }
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "299 requests, error ratio 0.0, recall mean 0.9997"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "2773 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "0 degraded answers"
+  },
+  {
+   "name": "the bad release was rolled back",
+   "passed": true,
+   "detail": "Failed"
+  },
+  {
+   "name": "the primary kept the old image",
+   "passed": true,
+   "detail": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2"
+  },
+  {
+   "name": "users saw no errors (error ratio at most 1%)",
+   "passed": true,
+   "detail": "0.0"
+  },
+  {
+   "name": "rollback reason matches the fault",
+   "passed": true,
+   "detail": "recall-gate"
+  },
+  {
+   "name": "release B: steady state before the fault",
+   "passed": true,
+   "detail": "299 requests, error ratio 0.0, recall mean 0.9997"
+  },
+  {
+   "name": "release B: every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "4390 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "release B: every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "0 degraded answers"
+  },
+  {
+   "name": "release B: the bad release was rolled back",
+   "passed": true,
+   "detail": "Failed"
+  },
+  {
+   "name": "release B: the primary kept the old image",
+   "passed": true,
+   "detail": "localhost:5001/plumbline-api:0.1.4-minilm-l6-v2"
+  },
+  {
+   "name": "release B: users saw no errors (error ratio at most 1%)",
+   "passed": true,
+   "detail": "0.0"
+  },
+  {
+   "name": "release B: rollback reason matches the fault",
+   "passed": false,
+   "detail": "latency-p95"
+  }
+ ],
+ "passed": false
+}

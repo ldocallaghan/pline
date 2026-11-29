@@ -46,9 +46,10 @@ spec:
               value: "0.97"
             - name: PLUMBLINE_RECALL_QUERY_MIN
               value: "0.8"
-            # Two canary pods admit one search each.
+            # One query at a time: two in flight can land on the same canary
+            # pod, which admits one, and each 429 costs a second of retry.
             - name: PLUMBLINE_GATE_CONCURRENCY
-              value: "2"
+              value: "1"
           ports:
             - name: http
               containerPort: 8080
