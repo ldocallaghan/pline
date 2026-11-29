@@ -40,7 +40,7 @@ spec:
                     name: plumbline-storage
               env:
                 - name: PLUMBLINE_INDEX_VERSION
-                  value: dev2-me3dc6cb60a80
+                  value: 20261129a-me3dc6cb60a80
                 - name: PLUMBLINE_QDRANT_URL
                   value: http://qdrant.plumbline:6333
                 - name: PLUMBLINE_QDRANT_API_KEY_FILE
