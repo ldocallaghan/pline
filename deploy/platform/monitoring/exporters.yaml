@@ -161,11 +161,11 @@ metadata:
   namespace: monitoring
   labels:
     app: pushgateway
-  annotations:
-    ignore-check.kube-linter.io/no-rolling-update-strategy: "The persistence volume is ReadWriteOnce; two pods cannot mount it at once."
 spec:
+  # The volume is ReadWriteOnce: the old pod stops before the new one starts.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   replicas: 1
   selector:
     matchLabels:
