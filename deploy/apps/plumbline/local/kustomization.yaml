@@ -5,6 +5,8 @@ kind: Kustomization
 resources:
   - ../base
   - storage.yaml
+patches:
+  - path: qdrant-disk.yaml
 # A deploy is a commit that changes these tags (or the index version in
 # ../base/api.yaml) and reaches the branch the cluster follows.
 images:

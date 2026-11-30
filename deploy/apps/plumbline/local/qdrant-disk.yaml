@@ -1,0 +1,35 @@
+# On the local cluster each worker keeps Qdrant's data on a disk image
+# mounted at /mnt/plumbline-qdrant. If the disk is not mounted, that path is
+# an empty directory on the node, and Qdrant would start there with no
+# collections. scripts/up.sh writes a marker file on each disk, and Qdrant
+# does not start without it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+  namespace: plumbline
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: disk-check
+          image: docker.io/qdrant/qdrant:v1.20.2-unprivileged
+          command: [/bin/bash, -c]
+          args:
+            - |
+              if [ ! -f /qdrant/storage/.plumbline-disk ]; then
+                echo "/qdrant/storage has no .plumbline-disk marker: the Qdrant disk is not mounted on this node" >&2
+                exit 1
+              fi
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+              readOnly: true

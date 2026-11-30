@@ -132,11 +132,19 @@ spec:
               port: http
             periodSeconds: 5
             failureThreshold: 3
+          # Loading 300,000 points from disk took longer than the liveness
+          # probe allowed, and the kubelet stopped Qdrant part way. The
+          # liveness probe starts once this one has passed.
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
           livenessProbe:
             httpGet:
               path: /livez
               port: http
-            initialDelaySeconds: 20
             periodSeconds: 10
             failureThreshold: 6
           resources:

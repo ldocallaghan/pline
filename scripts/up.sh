@@ -68,15 +68,33 @@ for node in $(kind get nodes --name "$CLUSTER"); do
 done
 
 log "fixed-size Qdrant disks on workers"
+# The disk image is in /var, which kind keeps on a volume. A systemd unit on
+# each node mounts it before the kubelet starts, so a node restart brings the
+# disk back. The marker file tells the Qdrant pod it is on the disk.
 for node in $(kind get nodes --name "$CLUSTER" | grep worker); do
   docker exec "$node" sh -c "
     set -e
-    if ! mountpoint -q /mnt/plumbline-qdrant; then
-      [ -f /var/plumbline-qdrant.img ] || { truncate -s $QDRANT_DISK_SIZE /var/plumbline-qdrant.img; mkfs.ext4 -q /var/plumbline-qdrant.img; }
-      mkdir -p /mnt/plumbline-qdrant
-      mount -o loop /var/plumbline-qdrant.img /mnt/plumbline-qdrant
-      chown 1000:1000 /mnt/plumbline-qdrant
-    fi"
+    if [ ! -f /var/plumbline-qdrant.img ]; then
+      truncate -s $QDRANT_DISK_SIZE /var/plumbline-qdrant.img
+      mkfs.ext4 -q /var/plumbline-qdrant.img
+    fi
+    mkdir -p /mnt/plumbline-qdrant
+    cat > /etc/systemd/system/plumbline-qdrant-disk.service <<'UNIT'
+[Unit]
+Description=Mount the Qdrant disk image
+Before=kubelet.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mountpoint -q /mnt/plumbline-qdrant || mount -o loop /var/plumbline-qdrant.img /mnt/plumbline-qdrant'
+[Install]
+WantedBy=kubelet.service
+UNIT
+    systemctl daemon-reload
+    systemctl enable --now plumbline-qdrant-disk.service
+    mountpoint -q /mnt/plumbline-qdrant
+    chown 1000:1000 /mnt/plumbline-qdrant
+    touch /mnt/plumbline-qdrant/.plumbline-disk"
 done
 
 log "images"
