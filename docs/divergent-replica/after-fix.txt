@@ -1,0 +1,11 @@
+# tests/integration/divergent_replica.py, Qdrant 1.20.2, 30 November 2026
+segments of the damaged replica: [('605614b2', 336), ('661149c3', 336)]
+peer q0: s2 local replicas [('s2', 500, 'Active')]
+peer q1: s2 local replicas [('s2', 1000, 'Active')]
+peer q2: s2 local replicas []
+through the peer without an s2 replica (q2): {'complete': 0, 'refused': 2000, 'degraded': 0, 'below': 0, 'worst': 1.0}
+through the damaged peer (q0): {'complete': 0, 'refused': 2000, 'degraded': 0, 'below': 0, 'worst': 1.0}
+through the other holder (q1): {'complete': 0, 'refused': 2000, 'degraded': 0, 'below': 0, 'worst': 1.0}
+replica repaired in 3 s: [{'shard_id': 3, 'shard_key': 's2', 'points_count': 1000, 'state': 'Active'}]
+after the repair, through q2: {'complete': 2000, 'refused': 0, 'degraded': 0, 'below': 0, 'worst': 1.0}
+PASSED

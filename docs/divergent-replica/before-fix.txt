@@ -1,0 +1,12 @@
+# tests/integration/divergent_replica.py --no-replica-check --no-repair --consistency-check, Qdrant 1.20.2, 30 November 2026
+segments of the damaged replica: [('650a8218', 336), ('80d57b16', 336)]
+peer q0: s2 local replicas []
+peer q1: s2 local replicas [('s2', 500, 'Active')]
+peer q2: s2 local replicas [('s2', 1000, 'Active')]
+read consistency default: 111 of 200 searches of s2 returned a wrong top 10
+read consistency majority: 120 of 200 searches of s2 returned a wrong top 10
+read consistency all: 107 of 200 searches of s2 returned a wrong top 10
+through the peer without an s2 replica (q0): {'complete': 380, 'refused': 1620, 'degraded': 0, 'below': 8, 'worst': 0.6, 'missing_a_neighbour': 112}
+through the damaged peer (q1): {'complete': 0, 'refused': 2000, 'degraded': 0, 'below': 0, 'worst': 1.0}
+through the other holder (q2): {'complete': 2000, 'refused': 0, 'degraded': 0, 'below': 0, 'worst': 1.0}
+FAILED: partial answers were marked complete

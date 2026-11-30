@@ -68,6 +68,20 @@ jobs:
             .tools/bin/trivy image --no-progress --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 "$img"
           done
 
+  replica-check:
+    runs-on: ubuntu-24.04
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
+      - name: Short replica next to a whole one, on real Qdrant
+        run: |
+          docker pull -q docker.io/qdrant/qdrant:v1.20.2-unprivileged
+          .venv/bin/python -m tests.integration.divergent_replica
+
   integration:
     runs-on: ubuntu-24.04
     needs: [lint, test]
