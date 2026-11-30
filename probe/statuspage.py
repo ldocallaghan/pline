@@ -45,6 +45,9 @@ def pct(values: list[float], p: float) -> float | None:
 def summarise(runs: list[dict]) -> dict:
     sent = sum(r["sent"] for r in runs)
     complete = sum(r["complete"] for r in runs)
+    # 429 refusals are counted on their own, as in the service objective.
+    refused = sum(int(r["codes"].get("429", 0)) for r in runs)
+    counted = sent - refused
     degraded = sum(r["degraded"] for r in runs)
     lats = [x for r in runs for x in r.get("latencies_ms", [])]
     scored = sum(r["recall"]["scored"] for r in runs)
@@ -53,7 +56,8 @@ def summarise(runs: list[dict]) -> dict:
     return {
         "runs": len(runs),
         "sent": sent,
-        "availability": complete / sent if sent else None,
+        "availability": complete / counted if counted else None,
+        "refused": refused / sent if sent else None,
         "degraded": degraded,
         "p95_ms": pct(lats, 0.95),
         "recall": rsum / scored if scored else None,
@@ -117,7 +121,7 @@ def strip(title: str, kind: str, bs: list, label_fmt: str) -> str:
         if s is None:
             tip = f"{t.strftime(label_fmt)} UTC: no probe data"
         elif kind == "availability":
-            tip = f"{t.strftime(label_fmt)} UTC: {fmt_pct(s['availability'])} of {s['sent']} probe requests complete, {s['runs']} runs"
+            tip = f"{t.strftime(label_fmt)} UTC: {fmt_pct(s['availability'])} complete, {s['sent']} probe requests, {fmt_pct(s['refused'], 1)} refused with 429, {s['runs']} runs"
         elif kind == "latency":
             tip = f"{t.strftime(label_fmt)} UTC: p95 {fmt_ms(s['p95_ms'])}"
         else:
@@ -156,6 +160,8 @@ rect.ok{fill:var(--ok)}rect.warn{fill:var(--warn)}rect.bad{fill:var(--bad)}rect.
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
+.narrow{display:none}
+@media (max-width:640px){.wide{display:none}.narrow{display:block}th,td{padding:5px 4px}}
 """
 
 
@@ -184,6 +190,7 @@ def page(runs: list[dict], now: dt.datetime, title: str) -> str:
         ("Recall@10, 24 hours", fmt_recall(s24["recall"])),
         ("Availability, 30 days", fmt_pct(s30["availability"], 3)),
         ("Recall@10, 30 days", fmt_recall(s30["recall"])),
+        ("Refused with 429, 24 hours", fmt_pct(s24["refused"], 1)),
         ("Probe coverage, 30 days", fmt_pct(cov30, 1)),
     ]
     rows = []
@@ -193,10 +200,10 @@ def page(runs: list[dict], now: dt.datetime, title: str) -> str:
             f"<td>{html.escape(r['ts'])}</td>"
             f"<td>{r['complete']}/{r['sent']}</td>"
             f"<td>{r['degraded']}</td>"
-            f"<td>{html.escape(', '.join(f'{k}: {v}' for k, v in sorted(r['codes'].items())))}</td>"
+            f'<td class="wide">{html.escape(", ".join(f"{k}: {v}" for k, v in sorted(r["codes"].items())))}</td>'
             f"<td>{fmt_ms(r['latency_ms']['p95'])}</td>"
             f"<td>{fmt_recall(r['recall']['mean'])}</td>"
-            f"<td>{html.escape(', '.join(r.get('index_versions', [])))}</td>"
+            f'<td class="wide">{html.escape(", ".join(r.get("index_versions", [])))}</td>'
             "</tr>"
         )
     legend = (
@@ -225,10 +232,12 @@ def page(runs: list[dict], now: dt.datetime, title: str) -> str:
 {strip("Recall@10", "recall", daily, "%Y-%m-%d")}
 <div class="axis"><span>{daily[0][0].strftime("%d %b %Y")}</span><span>today</span></div>
 <h2>Recent probe runs</h2>
-<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Complete</th><th>Degraded</th><th>Status codes</th><th>p95</th><th>Recall@10</th><th>Index version</th></tr></thead>
+<p class="narrow">Status codes and index versions are shown on wider screens.</p>
+<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Complete</th><th>Degraded</th><th class="wide">Status codes</th><th>p95</th><th>Recall@10</th><th class="wide">Index version</th></tr></thead>
 <tbody>{"".join(rows) or '<tr><td colspan="7">No runs.</td></tr>'}</tbody></table></div>
 <h2>Definitions</h2>
-<p>Availability: the share of probe requests answered with status 200 and a complete result. Degraded answers, refusals and errors count against it.</p>
+<p>Availability: the share of probe requests answered with status 200 and a complete result, out of all probe requests except those refused with 429. Degraded answers and errors count against it. This is the definition the service objective uses.</p>
+<p>Refused with 429: the share of probe requests that admission control refused, after the probe waited the time the refusal asked for and tried once more.</p>
 <p>Latency: the 95th percentile of the time to a status 200 answer, measured by the probe, so it includes the network path.</p>
 <p>Recall@10: the share of the exact ten nearest passages that the answer contains, for answers marked complete.</p>
 <p>Probe coverage: probe runs recorded as a share of the runs expected at one every five minutes.</p>

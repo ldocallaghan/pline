@@ -89,6 +89,11 @@ def run(target: str, n: int, timeout: float, seed: int) -> dict:
     versions: set[str] = set()
     for text in sample:
         status, body, took = post(f"{target.rstrip('/')}/v1/search", {"q": text, "k": 10}, timeout)
+        if status == 429:
+            # A refusal says when to come back. Wait that long (at most five
+            # seconds) and ask once more, as a client following the API would.
+            time.sleep(min(5.0, float(body.get("retry_after_s", 1))))
+            status, body, took = post(f"{target.rstrip('/')}/v1/search", {"q": text, "k": 10}, timeout)
         codes[str(status)] = codes.get(str(status), 0) + 1
         if status != 200:
             continue
