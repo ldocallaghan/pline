@@ -14,7 +14,7 @@ Plumbline answers `POST /v1/search {"q": "...", "k": 10}` over 300,000 arXiv com
 
 **Local cluster.** kind with one control plane node and three workers. One command, `scripts/up.sh`, creates the cluster, a local image registry and a local git server, installs Flux, and lets Flux apply everything under `deploy/`.
 
-**Real cluster (milestone 2, written and validated; nothing applied yet).** Three Hetzner Cloud servers running k3s, defined in `infra/hetzner`. One edge node has public addresses and runs the k3s server. Two data nodes have no public address at all; they reach the internet through NAT on the edge node.
+**Real cluster (written and validated; nothing applied yet).** Three Hetzner Cloud servers running k3s, defined in `infra/hetzner`. One edge node has public addresses and runs the k3s server. Two data nodes have no public address at all; they reach the internet through NAT on the edge node.
 
 | Decision | Reason | Cost |
 |---|---|---|
@@ -135,7 +135,7 @@ The outside probe sees what a user sees: DNS, TLS, the network path, the gateway
 
 ## Service level objectives
 
-Proposed in the milestone 1 report with the measurements behind them; the values in the alert rules and on the status page are:
+Set from the load test and drill measurements. The values in the alert rules and on the status page are:
 
 - **Availability:** 99.5% of user requests over 30 days answered without a server error, a model mismatch or an incomplete result. 429 refusals are counted separately.
 - **Latency:** p95 of complete answers at or below 150 ms, at the request rate in `loadtest/RESULTS.md`.
@@ -169,5 +169,5 @@ The query travels in the request body, so it is not in any URL or access log. Th
 - **Writes and updates to the index.** Indexes are immutable; a new corpus means a new index version.
 - **Autoscaling.** Replica counts are fixed in the manifests. Capacity changes are commits.
 - **A second region.** One location; the loss of the location is the loss of the service until it is rebuilt from the repository and the backup store.
-- **Alert delivery.** Alertmanager groups alerts but sends them nowhere yet. Milestone 2 adds a receiver chosen by the operator.
-- **The correct model change, end to end.** The model change drill shows the mismatch refused and rolled back. A full index built with the second model was not built in milestone 1, because embedding 300,000 passages with it takes about three times as long as with the first model on the local machine.
+- **Alert delivery.** Alertmanager groups alerts but sends them nowhere yet. A receiver chosen by the operator comes with the real cluster.
+- **The correct model change, end to end.** The model change drill shows the mismatch refused and rolled back. A full index with the second model has not been built yet, because embedding 300,000 passages with it takes about three times as long as with the first model on the local machine.

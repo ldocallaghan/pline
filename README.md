@@ -12,7 +12,7 @@ Each answer says which model embedded the query, which index version it searched
 
 ## Live links
 
-Not live yet. Milestone 2 adds the public API, the status page and the cost page.
+Not live yet. The public API, the status page and the cost page come with the real cluster.
 
 ## API
 

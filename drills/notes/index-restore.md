@@ -5,7 +5,7 @@ What the run showed:
 - The restore took 469 s for 300,000 points (185 s upload, 265 s indexing, the rest the probe set check). Restore verification into the scratch Qdrant took 304 s.
 - PlumblineIncompleteResults first fired during restore verification, before the deletion: loading 300,000 points into the scratch Qdrant used the same CPUs as the live service, and some shard queries passed their 500 ms timeout.
 
-Changes to consider (not made in milestone 1):
+Changes to consider (not made yet):
 
 - Run restore verification at a quiet hour (it is scheduled for 03:47 UTC) and give the scratch Qdrant a CPU limit, so verification cannot slow the live service.
 - A restore from Qdrant snapshots would skip the index rebuild; the logical export was kept because it restores into any cluster layout (see DESIGN.md).

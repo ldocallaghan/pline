@@ -6,7 +6,7 @@ metadata:
 data:
   alertmanager.yml: |
     # Alerts are grouped and kept in Alertmanager. No receiver sends them
-    # anywhere yet: milestone 2 adds an email or chat receiver chosen by the
+    # anywhere yet. The real cluster adds an email or chat receiver chosen by the
     # operator, with its credentials in a Secret outside the repository.
     route:
       receiver: log
