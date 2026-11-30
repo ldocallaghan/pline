@@ -39,10 +39,10 @@ class Settings:
     index_version: str = os.environ.get("PLUMBLINE_INDEX_VERSION", "")
     qdrant_url: str = os.environ.get("PLUMBLINE_QDRANT_URL", "http://qdrant:6333")
     qdrant_api_key: str | None = field(default_factory=lambda: read_secret("PLUMBLINE_QDRANT_API_KEY"))
-    embed_threads: int = int(os.environ.get("PLUMBLINE_EMBED_THREADS", "2"))
-    max_concurrency: int = int(os.environ.get("PLUMBLINE_MAX_CONCURRENCY", "8"))
-    max_queue: int = int(os.environ.get("PLUMBLINE_MAX_QUEUE", "16"))
-    max_wait_s: float = float(os.environ.get("PLUMBLINE_MAX_WAIT_MS", "150")) / 1000
+    embed_threads: int = int(os.environ.get("PLUMBLINE_EMBED_THREADS", "1"))
+    max_concurrency: int = int(os.environ.get("PLUMBLINE_MAX_CONCURRENCY", "1"))
+    max_queue: int = int(os.environ.get("PLUMBLINE_MAX_QUEUE", "1"))
+    max_wait_s: float = float(os.environ.get("PLUMBLINE_MAX_WAIT_MS", "25")) / 1000
     shard_timeout_s: float = float(os.environ.get("PLUMBLINE_SHARD_TIMEOUT_MS", "500")) / 1000
     search_ef: int = int(os.environ.get("PLUMBLINE_SEARCH_EF", "0"))
     verify_interval_s: float = float(os.environ.get("PLUMBLINE_VERIFY_INTERVAL_S", "5"))

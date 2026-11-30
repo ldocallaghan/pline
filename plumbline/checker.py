@@ -58,10 +58,10 @@ class Settings:
     qdrant_url: str = os.environ.get("PLUMBLINE_QDRANT_URL", "http://qdrant:6333")
     qdrant_api_key: str | None = field(default_factory=lambda: read_secret("PLUMBLINE_QDRANT_API_KEY"))
     probe_target: str = os.environ.get("PLUMBLINE_PROBE_TARGET", "")
-    probe_rps: float = float(os.environ.get("PLUMBLINE_PROBE_RPS", "2"))
+    probe_rps: float = float(os.environ.get("PLUMBLINE_PROBE_RPS", "4"))
     recall_mean_min: float = float(os.environ.get("PLUMBLINE_RECALL_MEAN_MIN", "0.97"))
     recall_query_min: float = float(os.environ.get("PLUMBLINE_RECALL_QUERY_MIN", "0.8"))
-    gate_concurrency: int = int(os.environ.get("PLUMBLINE_GATE_CONCURRENCY", "4"))
+    gate_concurrency: int = int(os.environ.get("PLUMBLINE_GATE_CONCURRENCY", "1"))
     smoke_queries: int = int(os.environ.get("PLUMBLINE_SMOKE_QUERIES", "50"))
 
 

@@ -71,3 +71,24 @@ def test_every_alert_has_a_runbook_entry():
             anchor = r["annotations"]["runbook_url"].split("#", 1)[1]
             assert f"## {r['alert'].lower()}" in runbook, r["alert"]
             assert anchor == r["alert"].lower(), r["alert"]
+
+
+def test_code_defaults_match_the_deployed_limits():
+    """A process started without the manifests runs with the limits the
+    load tests chose."""
+    from plumbline.api import Settings as ApiSettings
+    from plumbline.checker import Settings as CheckerSettings
+
+    def env_of(name):
+        d = find("Deployment", name)
+        return {e["name"]: e.get("value") for e in d["spec"]["template"]["spec"]["containers"][0]["env"]}
+
+    api, checker = env_of("plumbline-api"), env_of("plumbline-checker")
+    s = ApiSettings()
+    assert s.embed_threads == int(api["PLUMBLINE_EMBED_THREADS"])
+    assert s.max_concurrency == int(api["PLUMBLINE_MAX_CONCURRENCY"])
+    assert s.max_queue == int(api["PLUMBLINE_MAX_QUEUE"])
+    assert s.max_wait_s * 1000 == float(api["PLUMBLINE_MAX_WAIT_MS"])
+    c = CheckerSettings()
+    assert c.probe_rps == float(checker["PLUMBLINE_PROBE_RPS"])
+    assert c.gate_concurrency == int(checker["PLUMBLINE_GATE_CONCURRENCY"])
