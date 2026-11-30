@@ -232,16 +232,15 @@ def drill_node_loss() -> Drill:
     t_back = now()
     sh("docker", "start", node)
     d.event(f"Node {node} started again")
-    # The loop-mounted Qdrant disk does not survive a node restart.
-    sh(
-        "docker",
-        "exec",
-        node,
-        "sh",
-        "-c",
-        "mountpoint -q /mnt/plumbline-qdrant || mount -o loop /var/plumbline-qdrant.img /mnt/plumbline-qdrant",
-    )
-    d.event("Qdrant disk mounted again on the node")
+
+    # The node mounts its Qdrant disk at boot. An earlier version of this
+    # drill mounted it by hand here, which hid a node that does not.
+    def disk_mounted() -> bool:
+        res = subprocess.run(["docker", "exec", node, "mountpoint", "-q", "/mnt/plumbline-qdrant"], capture_output=True)
+        return res.returncode == 0
+
+    mounted = wait_for(disk_mounted, 120, interval=2, what="Qdrant disk mounted at boot")
+    d.event(f"Qdrant disk mounted by the node at boot ({mounted:.0f} s after the node started)")
     took = wait_for(all_qdrant_ready, 900, interval=5, what="all qdrant pods ready")
     d.event(f"All Qdrant pods ready ({took:.0f} s after the node started)")
     rec = recovered_after(traffic, t_back)
