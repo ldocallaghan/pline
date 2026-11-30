@@ -61,6 +61,24 @@ def probe_recall(
     return summarise(values, per_query_threshold).to_json()
 
 
+def check_replicas(
+    q: SyncQdrant, manifest: IndexManifest, collection: str, peers: list[str], replication_factor: int
+) -> None:
+    """Every shard key must have `replication_factor` Active replicas, each
+    holding exactly the manifest's number of points. A count through the
+    Service reads one replica only, so it cannot see a short twin."""
+    if not peers:
+        return
+    by_key: dict[str, list[int | None]] = {k: [] for k in manifest.shard_keys}
+    for r in q.replica_counts(collection, peers):
+        if r.shard_key in by_key and r.state == "Active":
+            by_key[r.shard_key].append(r.points_count)
+    for key, counts in by_key.items():
+        expected = manifest.shard_counts[key]
+        if len(counts) != replication_factor or any(c != expected for c in counts):
+            raise RuntimeError(f"shard {key}: replica counts {counts}, expected {replication_factor} of {expected}")
+
+
 def load_artefact(
     q: SyncQdrant,
     store: ArtefactStore,
@@ -68,6 +86,7 @@ def load_artefact(
     replication_factor: int | None = None,
     per_query_threshold: float = 0.8,
     drop_existing: bool = False,
+    peers: list[str] | None = None,
 ) -> tuple[IndexManifest, LoadReport]:
     t0 = time.monotonic()
     manifest, checksums = read_manifest(store)
@@ -101,6 +120,7 @@ def load_artefact(
         n = q.count(target, key)
         if n != manifest.shard_counts[key]:
             raise RuntimeError(f"shard {key}: count {n} != {manifest.shard_counts[key]}")
+    check_replicas(q, manifest, target, peers or [], replication_factor or manifest.replication_factor)
 
     k = int(manifest.probe.get("k", 10))
     recall = probe_recall(q, manifest, target, store, k, per_query_threshold)

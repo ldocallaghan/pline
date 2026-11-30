@@ -28,7 +28,7 @@ from plumbline.index import (
     write_manifest,
     write_shard,
 )
-from plumbline.loader import load_artefact
+from plumbline.loader import check_replicas, load_artefact
 from plumbline.qdrant import SyncQdrant
 from plumbline.secrets import read_secret
 
@@ -77,6 +77,11 @@ def push(job: str, values: dict[str, float]) -> None:
         log.error("pushgateway unreachable: %s", exc)
 
 
+def peers(name: str = "PLUMBLINE_QDRANT_PEERS") -> list[str]:
+    """Each Qdrant peer's own address, for per-replica checks."""
+    return [p for p in os.environ.get(name, "").split(",") if p]
+
+
 def thresholds() -> tuple[float, float]:
     return (
         float(os.environ.get("PLUMBLINE_RECALL_MEAN_MIN", "0.97")),
@@ -108,7 +113,9 @@ def cmd_load_index(args) -> int:
         log.info("index %s is already registered", args.version)
         return 0
     _, per_query_min = thresholds()
-    manifest, report = load_artefact(q, store, per_query_threshold=per_query_min, drop_existing=args.force)
+    manifest, report = load_artefact(
+        q, store, per_query_threshold=per_query_min, drop_existing=args.force, peers=peers()
+    )
     log.info("load report %s", json.dumps(report.to_json()))
     probe = json.loads(store.get("probe.json"))
     manifest.probe = {**manifest.probe, "recall_at_load": report.recall}
@@ -131,6 +138,8 @@ def cmd_backup(args) -> int:
         if not entry:
             raise RuntimeError(f"index {version} is not in the registry")
         manifest = IndexManifest.from_json(entry["manifest"])
+        # A backup of a damaged replica would carry the damage forward.
+        check_replicas(q, manifest, manifest.collection, peers(), manifest.replication_factor)
         s3 = s3_client()
         bucket = env("PLUMBLINE_BACKUP_BUCKET")
         stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -203,7 +212,9 @@ def cmd_restore(args) -> int:
     if args.prefix:
         store = ArtefactStore(args.prefix, s3=store.s3, bucket=store.bucket)
     _, per_query_min = thresholds()
-    manifest, report = load_artefact(q, store, per_query_threshold=per_query_min, drop_existing=args.force)
+    manifest, report = load_artefact(
+        q, store, per_query_threshold=per_query_min, drop_existing=args.force, peers=peers()
+    )
     q.ensure_registry(replication_factor=int(os.environ.get("PLUMBLINE_REGISTRY_REPLICAS", "3")))
     probe = json.loads(store.get("probe.json"))
     if not recall_ok(report.recall):
@@ -232,7 +243,13 @@ def cmd_restore_verify(args) -> int:
         target = f"verify-{manifest.index_version}"
         _, per_query_min = thresholds()
         _, report = load_artefact(
-            q, store, collection=target, replication_factor=1, per_query_threshold=per_query_min, drop_existing=True
+            q,
+            store,
+            collection=target,
+            replication_factor=1,
+            per_query_threshold=per_query_min,
+            drop_existing=True,
+            peers=[env("PLUMBLINE_SCRATCH_QDRANT_URL")],
         )
         ok = recall_ok(report.recall)
         took = time.time() - start
