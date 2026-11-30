@@ -12,7 +12,7 @@ patches:
 images:
   - name: plumbline-api
     newName: localhost:5001/plumbline-api
-    newTag: 0.1.6-minilm-l6-v2
+    newTag: 0.1.7-minilm-l6-v2
   - name: plumbline-tools
     newName: localhost:5001/plumbline-tools
-    newTag: 0.1.6
+    newTag: 0.1.7
