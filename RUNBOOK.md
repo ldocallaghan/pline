@@ -204,6 +204,8 @@ If the counts differ on every replica, the data changed: restore the index from 
 
 **Actions.** Restart or replace the node. Qdrant on that node returns with its data when the node returns; a replaced node needs its Qdrant replicas copied from the other peers (see `drills/reports/*-node-loss.md`).
 
+On the local cluster, a Qdrant pod that stays in `Init` after a node restart has a failing `disk-check` container: the node's Qdrant disk is not mounted. Check with `docker exec <node> mountpoint /mnt/plumbline-qdrant` and `docker exec <node> systemctl status plumbline-qdrant-disk`. Mount it with `docker exec <node> systemctl start plumbline-qdrant-disk`; the pod then starts on its own. Do not load or restore an index while a disk is missing, because the data would be written to the node's own file system.
+
 ## PodCrashLooping
 
 **Meaning.** A pod in a Plumbline or platform namespace restarted more than three times in 15 minutes.
