@@ -92,3 +92,22 @@ def test_degraded_result_still_has_hits_from_healthy_shards():
     assert len(out.hits) == 10
     assert all(h.point_id % 3 != 0 for h in out.hits)
     assert np.all(np.diff([h.score for h in out.hits]) <= 0)
+
+
+def test_count_on_each_request_catches_a_loss_the_background_check_has_not_seen():
+    """The background check last saw every shard key whole. Then s1 loses
+    half its points, and its queries still look normal. Only the count made
+    beside the query can see it."""
+    c = FakeCluster()
+    verifier = ShardVerifier(c, c.manifest, max_age_s=60)
+    searcher = ShardedSearcher(c, c.manifest, verifier, ef=64, shard_timeout_s=0.05, count_each_request=True)
+
+    async def go():
+        await verifier.check_once()
+        c.faults["s1"] = Fault.LOST_HALF
+        return await searcher.search(c.vectors[3].tolist(), 10)
+
+    out = run(go())
+    assert not out.complete
+    assert out.missing == ["s1"]
+    assert out.reasons["s1"].startswith("count: ")
