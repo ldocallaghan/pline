@@ -35,9 +35,23 @@ The API queries **each shard key separately**, in parallel, and merges the resul
 |---|---|---|
 | One request per shard key | When every replica of a shard is down, Qdrant fails the whole query (tested on v1.20.2: "2 of 2 read operations failed"). That is safe but gives no partial answer. Querying shard keys one by one tells the API exactly which shard keys answered, so it can return a result marked degraded, or refuse with 503, and name what is missing. | Six HTTP calls per search where Qdrant would make the fan-out internally. |
 | The list of shard keys comes from the index manifest | A shard key that has disappeared from the cluster still counts as missing. Qdrant's own view of the cluster cannot hide it. | The manifest must be correct; it is checked at load time. |
-| An exact count per shard key with every query | A replica that came back empty, or with lost points, answers queries without error. Counting the points in each shard key beside each query, and comparing with the manifest, catches this on the request that would have been wrong. A background check every 5 seconds also marks shard keys whose counts fail. | Six more calls per search. The count runs in parallel with the query, so it adds load on Qdrant and no latency. Measured cost: see `loadtest/RESULTS.md`. |
+| An exact count per shard key with every query | A shard key whose points are missing from every replica answers queries without error. Counting the points in each shard key beside each query, and comparing with the manifest, catches this on the request that would have been wrong. A background check every 5 seconds also marks shard keys whose counts fail. | Six more calls per search. The count runs in parallel with the query, so it adds load on Qdrant and no latency. Measured cost: see `loadtest/RESULTS.md`. |
+| A check of every replica's own count, every second | The query and the count for one shard key can be answered by different replicas. If one replica lost points on disk and its twin is whole, the count can come from the whole one and the hits from the short one, so the per-request count does not see the loss. Each Qdrant peer reports the point count of every replica it holds (`/collections/<name>/cluster`); the API reads all peers every second and marks a shard key when any Active replica differs from the manifest. The load, restore and backup jobs make the same check and refuse to go on. | Three small requests a second per API pod. While a replica is damaged, every strict search is refused (every search needs every shard key); degraded answers are still served. The repair is in RUNBOOK.md. |
 | Writes use `write_consistency_factor: 1` | The index is written once, by the load job, and never changed. Reads do not depend on write quorum. | A replica that missed a write would differ from its peer. The load job checks exact counts on every shard key before it registers the index. |
 | HNSW with m=32, ef_construct=256, search ef=256 | The first build used m=16 and ef=128. One probe query of 200 scored recall 0.7, so the load job refused to register the index. Measured on that index: ef 64 and 128 left that query at 0.7; ef 256 gave 0.8; ef 512 gave 0.9. The rebuilt graph with m=32 and ef=256 passed with no query below 0.8. | A larger graph in memory and slower builds. Search at ef=256 costs more CPU per query than ef=128. |
+
+### A short replica next to a whole one
+
+The drills did not find this case; a review did. It was reproduced on Qdrant 1.20.2 with `tests/integration/divergent_replica.py`: three peers, six shard keys of 1,000 points, two replicas each. One replica of shard key `s2` lost one of its two segments on disk and its write-ahead log was emptied. After the peer restarted, Qdrant reported both replicas as Active, one with 500 points and one with 1,000, and the collection as green.
+
+- Before the replica check, entering through the peer that holds no `s2` replica: 380 of 2,000 searches were answered complete; 112 of them missed at least one true neighbour, 8 were below the 0.8 recall threshold and the worst scored 0.6.
+- Asking Qdrant for read consistency did not help. Of 200 searches of `s2` through that peer, 111 returned a wrong top 10 with the default setting, 120 with `majority` and 107 with `all`.
+- With the replica check: 0 of 2,000 answered complete through any of the three peers, all refused with 503.
+- After the repair in RUNBOOK.md (drop the short replica, copy the whole one back, 3 seconds): 2,000 of 2,000 complete and correct.
+
+The outputs are in `docs/divergent-replica/`.
+
+What remains: damage on disk becomes visible when a peer loads its segments at start. Between that moment and the next replica check, at most a second later, a search can still be answered from the short replica and marked complete. A peer that the API cannot reach is not checked; a damaged replica there would matter only if other peers can reach it while the API cannot.
 
 ## Model and index versions
 

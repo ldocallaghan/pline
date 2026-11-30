@@ -83,15 +83,36 @@ Useful views:
 
 ## PlumblineShardUnverified
 
-**Meaning.** For two minutes, an exact count of one shard key did not match the index manifest, or the count failed. Answers that need this shard key are refused or marked degraded.
+**Meaning.** For two minutes, an exact count of one shard key did not match the index manifest, a count failed, or one replica of the shard key holds a different number of points from the manifest (reason starting `replica:`). Answers that need this shard key are refused or marked degraded.
 
 **First checks.**
 
 1. `curl -s localhost:8080/v1/info | jq .unverified_shards` names the shard key and the reason.
 2. `kubectl -n plumbline get pods -l app=qdrant -o wide`. A missing peer means a replica is down.
-3. Collection cluster state: `kubectl -n plumbline exec deploy/plumbline-checker -- python -c "import os,httpx;print(httpx.get(os.environ['PLUMBLINE_QDRANT_URL']+'/collections/<collection>/cluster',headers={'api-key':os.environ['PLUMBLINE_QDRANT_API_KEY']}).text)"`
+3. Each peer's view of its own replicas, with their point counts:
 
-**Actions.** If a peer is down, see [QdrantNodeDown](#qdrantnodedown). If the counts differ with every peer up, the data changed: restore the index from backup (see [Restoring the index](#restoring-the-index)).
+```
+for i in 0 1 2; do
+  kubectl -n plumbline exec deploy/plumbline-checker -- python -c "
+from plumbline.qdrant import _SyncHTTP
+from plumbline.secrets import read_secret
+q = _SyncHTTP('http://qdrant-$i.qdrant-headless.plumbline.svc:6333', {'api-key': read_secret('PLUMBLINE_QDRANT_API_KEY')}, 10)
+print('qdrant-$i', q.get('/collections/<collection>/cluster').text)"
+done
+```
+
+**Actions.** If a peer is down, see [QdrantNodeDown](#qdrantnodedown).
+
+If the reason starts with `replica:`, one replica is short and its twin is whole. Repair it from the whole one: note the `shard_id` and the `peer_id` of the short replica (step 3), and the `peer_id` of a peer whose replica of the same shard has the right count. Then, through any peer:
+
+```
+POST /collections/<collection>/cluster {"drop_replica": {"shard_id": <id>, "peer_id": <short peer>}}
+POST /collections/<collection>/cluster {"replicate_shard": {"shard_id": <id>, "from_peer_id": <whole peer>, "to_peer_id": <short peer>}}
+```
+
+Wait until the new replica is Active with the right count; the shard key is verified again within a second. `tests/integration/divergent_replica.py` runs these steps against real Qdrant (3 seconds for 1,000 points).
+
+If the counts differ on every replica, the data changed: restore the index from backup (see [Restoring the index](#restoring-the-index)).
 
 ## PlumblineIncompleteResults
 

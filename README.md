@@ -2,7 +2,7 @@
 
 A semantic search API over 300,000 arXiv computer science abstracts, run as a service with its operating record in public.
 
-Each answer says which model embedded the query, which index version it searched, and whether the result is complete. The service refuses a query when the index was built by a different model, and it never returns a partial result marked as complete. A fixed set of 500 probe queries with exact nearest neighbours measures recall, from inside the cluster and from outside it.
+Each answer says which model embedded the query, which index version it searched, and whether the result is complete. The service refuses a query when the index was built by a different model. It marks a result complete only when every shard key answered and every replica's point count matched the index manifest at the last check, at most a second earlier. The one case it cannot rule out within that second is described in DESIGN.md. A fixed set of 500 probe queries with exact nearest neighbours measures recall, from inside the cluster and from outside it.
 
 - Design and the reason for each decision: [DESIGN.md](DESIGN.md)
 - One runbook entry per alert: [RUNBOOK.md](RUNBOOK.md)
