@@ -42,8 +42,11 @@ def test_load_refuses_when_points_are_lost_on_write(artefact):
     root, m = artefact
     q = FakeSyncQdrant()
     q.drop_on_upsert = True
+    # The count check on its own, with no peers for the replica check.
+    with pytest.raises(RuntimeError, match=r"count \d+ != "):
+        load_artefact(q, store_of(root, m), peers=None)
     with pytest.raises(RuntimeError, match="count"):
-        load_artefact(q, store_of(root, m), peers=PEERS)
+        load_artefact(q, store_of(root, m), peers=PEERS, drop_existing=True)
 
 
 def test_load_refuses_a_corrupted_artefact(artefact):
