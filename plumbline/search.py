@@ -58,7 +58,8 @@ def merge(per_shard: list[list[Hit]], k: int) -> list[Hit]:
 
 
 class ShardVerifier:
-    """Checks exact point counts per shard key against the manifest."""
+    """Checks exact point counts against the manifest: per shard key through
+    the Service, and per replica on each Qdrant peer."""
 
     def __init__(self, client: ShardClient, manifest: IndexManifest, max_age_s: float, timeout_s: float = 2.0):
         self._client = client
@@ -67,30 +68,72 @@ class ShardVerifier:
         self._timeout = timeout_s
         self._last_ok: dict[str, float] = {}
         self._last_bad: dict[str, str] = {}
+        self._replica_bad: dict[str, str] = {}
 
     async def check_once(self) -> None:
-        async def one(key: str) -> None:
+        """Count every shard key and read every replica's own count, then
+        update the state in one step, so a search never sees a shard key as
+        verified between the two reads."""
+
+        async def count(key: str) -> tuple[str, str | None]:
             try:
                 n = await self._client.count_shard(self._m.collection, key, self._timeout)
             except Exception as exc:  # noqa: BLE001
-                self._last_bad[key] = f"count failed: {type(exc).__name__}"
-                self._last_ok.pop(key, None)
-                return
+                return key, f"count failed: {type(exc).__name__}"
             expected = self._m.shard_counts[key]
-            if n == expected:
-                self._last_ok[key] = time.monotonic()
-                self._last_bad.pop(key, None)
-            else:
-                self._last_bad[key] = f"count: {n} != {expected}"
-                self._last_ok.pop(key, None)
+            return key, None if n == expected else f"count: {n} != {expected}"
 
-        await asyncio.gather(*(one(k) for k in self._m.shard_keys))
+        results = await asyncio.gather(*(count(k) for k in self._m.shard_keys), self._replica_problems())
+        bad = {key: reason for key, reason in results[:-1] if reason is not None}
+        now = time.monotonic()
+        for key in self._m.shard_keys:
+            if key in bad:
+                self._last_bad[key] = bad[key]
+                self._last_ok.pop(key, None)
+            else:
+                self._last_ok[key] = now
+                self._last_bad.pop(key, None)
+        self._replica_bad = results[-1]
+
+    async def check_replicas_once(self) -> None:
+        """The per-replica part alone. It runs more often than the full check
+        because it is the only check that sees a short replica whose twin is
+        whole."""
+        self._replica_bad = await self._replica_problems()
+
+    async def _replica_problems(self) -> dict[str, str]:
+        """Compare every serving replica's own point count with the manifest.
+
+        The query and the count for a shard key can be answered by different
+        replicas. If one replica has lost points, a full count from its twin
+        would hide the loss. Each peer reports the replicas it holds, so this
+        reads every peer it can reach and reports a shard key when any Active
+        replica differs from the manifest. A peer that cannot be reached is
+        skipped: its replicas are checked when it answers again.
+        """
+        replica_counts = getattr(self._client, "replica_counts", None)
+        if replica_counts is None or not getattr(self._client, "peers", None):
+            return {}
+        try:
+            replicas, _unreachable = await replica_counts(self._m.collection, self._timeout)
+        except Exception:  # noqa: BLE001
+            return {}
+        problems: dict[str, str] = {}
+        for r in replicas:
+            if r.shard_key not in self._m.shard_counts or r.state != "Active":
+                continue
+            expected = self._m.shard_counts[r.shard_key]
+            if r.points_count != expected:
+                problems[r.shard_key] = f"replica: {r.points_count} != {expected} on {r.peer}"
+        return problems
 
     def unverified(self) -> dict[str, str]:
         now = time.monotonic()
         out: dict[str, str] = {}
         for key in self._m.shard_keys:
-            if key in self._last_bad:
+            if key in self._replica_bad:
+                out[key] = self._replica_bad[key]
+            elif key in self._last_bad:
                 out[key] = self._last_bad[key]
             elif key not in self._last_ok:
                 out[key] = "not yet verified"

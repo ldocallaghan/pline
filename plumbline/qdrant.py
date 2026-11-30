@@ -7,6 +7,7 @@ requests over every Qdrant node.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 import urllib.error
@@ -118,13 +119,49 @@ def _result(resp: Response) -> Any:
     return resp.json()["result"]
 
 
+@dataclass
+class Replica:
+    peer: str
+    shard_key: str
+    state: str
+    points_count: int | None
+
+
 class AsyncQdrant:
-    def __init__(self, url: str, api_key: str | None = None, max_connections: int = 64):
+    """Queries go to `url` (the Service in front of every peer). Replica
+    checks go to each address in `peers` directly, because each peer reports
+    only the replicas it holds."""
+
+    def __init__(self, url: str, api_key: str | None = None, max_connections: int = 64, peers: list[str] | None = None):
         headers = {"api-key": api_key} if api_key else {}
         self._http = _AsyncHTTP(url, headers, max_connections)
+        self.peers = list(peers or [])
+        self._peer_http = {p: _AsyncHTTP(p, headers, 2) for p in self.peers}
 
     async def close(self) -> None:
         await self._http.aclose()
+        for h in self._peer_http.values():
+            await h.aclose()
+
+    async def replica_counts(self, collection: str, timeout_s: float) -> tuple[list[Replica], list[str]]:
+        """Every replica of the collection held by a reachable peer, with its
+        own point count, and the peers that did not answer."""
+
+        async def one(peer: str) -> list[Replica] | None:
+            try:
+                resp = await self._peer_http[peer].get(f"/collections/{collection}/cluster", timeout=timeout_s)
+                info = _result(resp)
+            except Exception:  # noqa: BLE001
+                return None
+            return [
+                Replica(peer, str(s.get("shard_key")), str(s.get("state")), s.get("points_count"))
+                for s in info.get("local_shards", [])
+            ]
+
+        results = await asyncio.gather(*(one(p) for p in self.peers))
+        replicas = [r for res in results if res for r in res]
+        unreachable = [p for p, res in zip(self.peers, results, strict=True) if res is None]
+        return replicas, unreachable
 
     async def query_shard(
         self, collection: str, shard_key: str, vector: list[float], k: int, ef: int, timeout_s: float
@@ -174,6 +211,22 @@ class SyncQdrant:
 
     def close(self) -> None:
         self._http.close()
+
+    def cluster_info(self, collection: str) -> dict:
+        return _result(self._http.get(f"/collections/{collection}/cluster"))
+
+    def replica_counts(self, collection: str, peers: list[str]) -> list[Replica]:
+        """Every replica of the collection held by each peer, with its own
+        point count. Raises if a peer does not answer."""
+        out: list[Replica] = []
+        for peer in peers:
+            http = _SyncHTTP(peer, {k: v for k, v in self._http.headers.items() if k == "api-key"}, self._http.timeout)
+            info = _result(http.get(f"/collections/{collection}/cluster"))
+            out += [
+                Replica(peer, str(s.get("shard_key")), str(s.get("state")), s.get("points_count"))
+                for s in info.get("local_shards", [])
+            ]
+        return out
 
     def collection_exists(self, name: str) -> bool:
         resp = self._http.get(f"/collections/{name}")

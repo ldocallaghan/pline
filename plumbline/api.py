@@ -48,6 +48,11 @@ class Settings:
     verify_interval_s: float = float(os.environ.get("PLUMBLINE_VERIFY_INTERVAL_S", "5"))
     verify_max_age_s: float = float(os.environ.get("PLUMBLINE_VERIFY_MAX_AGE_S", "20"))
     count_each_request: bool = os.environ.get("PLUMBLINE_COUNT_EACH_REQUEST", "true") == "true"
+    replica_check_interval_s: float = float(os.environ.get("PLUMBLINE_REPLICA_CHECK_INTERVAL_S", "1"))
+    # Each Qdrant peer's own address, for the per-replica count check.
+    qdrant_peers: list[str] = field(
+        default_factory=lambda: [p for p in os.environ.get("PLUMBLINE_QDRANT_PEERS", "").split(",") if p]
+    )
 
 
 class SearchRequest(BaseModel):
@@ -117,6 +122,8 @@ class State:
             log.error("model and index do not match: %s", self.mismatch)
         else:
             self.tasks.append(asyncio.create_task(self._verify_loop()))
+            if self.settings.qdrant_peers or getattr(self.client, "peers", None):
+                self.tasks.append(asyncio.create_task(self._replica_loop()))
 
     async def _verify_loop(self) -> None:
         assert self.verifier is not None and self.manifest is not None
@@ -129,6 +136,15 @@ class State:
             for key in self.manifest.shard_keys:
                 metrics.SHARD_VERIFIED.labels(key).set(0 if key in bad else 1)
             await asyncio.sleep(self.settings.verify_interval_s)
+
+    async def _replica_loop(self) -> None:
+        assert self.verifier is not None
+        while True:
+            await asyncio.sleep(self.settings.replica_check_interval_s)
+            try:
+                await self.verifier.check_replicas_once()
+            except Exception:  # noqa: BLE001
+                log.exception("replica check failed")
 
     async def embed(self, text: str) -> list[float]:
         loop = asyncio.get_running_loop()
@@ -151,7 +167,7 @@ def create_app(settings: Settings | None = None, embedder=None, client=None) -> 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         emb = embedder or Embedder(settings.model_dir, threads=1)
-        cli = client or AsyncQdrant(settings.qdrant_url, settings.qdrant_api_key)
+        cli = client or AsyncQdrant(settings.qdrant_url, settings.qdrant_api_key, peers=settings.qdrant_peers)
         metrics.MODEL_INDEX_MATCH.set(-1)
         state = State(settings, emb, cli)
         app.state.plumbline = state
