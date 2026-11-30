@@ -1182,6 +1182,15 @@
    "description": "0 running, 1 succeeded, 2 failed.",
    "fieldConfig": {
     "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
      "unit": "short"
     },
     "overrides": []
@@ -1226,6 +1235,15 @@
    "description": "",
    "fieldConfig": {
     "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
      "unit": "percent"
     },
     "overrides": []

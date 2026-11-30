@@ -94,8 +94,10 @@ class Board:
         fc = {"defaults": {"unit": unit}, "overrides": []}
         if decimals is not None:
             fc["defaults"]["decimals"] = decimals
-        if thresholds:
-            fc["defaults"]["thresholds"] = {"mode": "absolute", "steps": thresholds}
+        # A stat with no limit of its own is drawn in the text colour. Grafana's
+        # default turns any value above 80 red.
+        steps = thresholds or [{"color": "text", "value": None}]
+        fc["defaults"]["thresholds"] = {"mode": "absolute", "steps": steps}
         self.panels.append(
             {
                 "type": "stat",
@@ -373,7 +375,13 @@ def data() -> Board:
         thresholds=[{"color": GREEN, "value": None}, {"color": RED, "value": 93600}],
     )
     b.stat("Last restore duration", "plumbline_restore_duration_seconds", unit="s")
-    b.stat("Restored recall@10", "plumbline_restore_recall_mean", unit="percentunit", decimals=3)
+    b.stat(
+        "Restored recall@10",
+        "plumbline_restore_recall_mean",
+        unit="percentunit",
+        decimals=3,
+        thresholds=[{"color": RED, "value": None}, {"color": GREEN, "value": 0.97}],
+    )
     b.stat(
         "Backup failed after last success",
         "plumbline_backup_last_failure_timestamp_seconds > bool (plumbline_backup_last_success_timestamp_seconds or vector(0))",

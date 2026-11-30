@@ -312,6 +312,15 @@
    "description": "",
    "fieldConfig": {
     "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
      "unit": "s"
     },
     "overrides": []
@@ -413,6 +422,15 @@
    "description": "",
    "fieldConfig": {
     "defaults": {
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
      "unit": "s"
     },
     "overrides": []
@@ -458,6 +476,19 @@
    "fieldConfig": {
     "defaults": {
      "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 0.97
+       }
+      ]
+     },
      "unit": "percentunit"
     },
     "overrides": []
