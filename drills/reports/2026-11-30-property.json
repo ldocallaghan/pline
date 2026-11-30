@@ -1,0 +1,215 @@
+{
+ "drill": "property",
+ "title": "Property test: random fault sequences",
+ "started": "2026-11-30 03:14:38",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-30 03:14:39",
+   "offset_s": 0.7,
+   "text": "sequence 1 step 1: freeze on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:15:47",
+   "offset_s": 68.7,
+   "text": "sequence 1 step 1: healed"
+  },
+  {
+   "t": "2026-11-30 03:15:54",
+   "offset_s": 75.8,
+   "text": "sequence 1 step 2: partition on qdrant-0 (plumbline-worker2)"
+  },
+  {
+   "t": "2026-11-30 03:16:55",
+   "offset_s": 136.6,
+   "text": "sequence 1 step 2: healed"
+  },
+  {
+   "t": "2026-11-30 03:17:05",
+   "offset_s": 147.1,
+   "text": "sequence 1 step 3: disk-full on qdrant-0 (plumbline-worker2)"
+  },
+  {
+   "t": "2026-11-30 03:17:22",
+   "offset_s": 163.9,
+   "text": "sequence 1 step 3: also crash on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:18:30",
+   "offset_s": 231.8,
+   "text": "sequence 1 step 3: healed"
+  },
+  {
+   "t": "2026-11-30 03:18:30",
+   "offset_s": 232.2,
+   "text": "sequence 2 step 1: crash on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:19:37",
+   "offset_s": 298.9,
+   "text": "sequence 2 step 1: healed"
+  },
+  {
+   "t": "2026-11-30 03:19:37",
+   "offset_s": 299.3,
+   "text": "sequence 2 step 2: freeze on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:20:49",
+   "offset_s": 371.4,
+   "text": "sequence 2 step 2: healed"
+  },
+  {
+   "t": "2026-11-30 03:20:50",
+   "offset_s": 371.8,
+   "text": "sequence 2 step 3: crash on qdrant-0 (plumbline-worker2)"
+  },
+  {
+   "t": "2026-11-30 03:21:16",
+   "offset_s": 398.0,
+   "text": "sequence 2 step 3: also partition on qdrant-1 (plumbline-worker)"
+  },
+  {
+   "t": "2026-11-30 03:22:15",
+   "offset_s": 456.6,
+   "text": "sequence 2 step 3: healed"
+  },
+  {
+   "t": "2026-11-30 03:22:25",
+   "offset_s": 467.2,
+   "text": "sequence 3 step 1: freeze on qdrant-1 (plumbline-worker)"
+  },
+  {
+   "t": "2026-11-30 03:23:26",
+   "offset_s": 528.1,
+   "text": "sequence 3 step 1: healed"
+  },
+  {
+   "t": "2026-11-30 03:23:32",
+   "offset_s": 533.6,
+   "text": "sequence 3 step 2: disk-full on qdrant-1 (plumbline-worker)"
+  },
+  {
+   "t": "2026-11-30 03:24:27",
+   "offset_s": 589.1,
+   "text": "sequence 3 step 2: healed"
+  },
+  {
+   "t": "2026-11-30 03:24:27",
+   "offset_s": 589.4,
+   "text": "sequence 3 step 3: freeze on qdrant-1 (plumbline-worker)"
+  },
+  {
+   "t": "2026-11-30 03:25:40",
+   "offset_s": 662.2,
+   "text": "sequence 3 step 3: healed"
+  },
+  {
+   "t": "2026-11-30 03:25:41",
+   "offset_s": 662.5,
+   "text": "sequence 4 step 1: disk-full on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:26:29",
+   "offset_s": 710.6,
+   "text": "sequence 4 step 1: healed"
+  },
+  {
+   "t": "2026-11-30 03:26:31",
+   "offset_s": 712.7,
+   "text": "sequence 4 step 2: partition on qdrant-0 (plumbline-worker2)"
+  },
+  {
+   "t": "2026-11-30 03:27:45",
+   "offset_s": 787.0,
+   "text": "sequence 4 step 2: healed"
+  },
+  {
+   "t": "2026-11-30 03:27:51",
+   "offset_s": 792.6,
+   "text": "sequence 4 step 3: disk-full on qdrant-2 (plumbline-worker3)"
+  },
+  {
+   "t": "2026-11-30 03:28:56",
+   "offset_s": 857.8,
+   "text": "sequence 4 step 3: healed"
+  }
+ ],
+ "alerts": {
+  "baseline": [
+   "PlumblineIncompleteResults"
+  ],
+  "first_firing": {
+   "PlumblineErrorBudgetBurnSlow": 280.1,
+   "PlumblineIncompleteResults": 0.0,
+   "PodCrashLooping": 655.3,
+   "QdrantDiskFull": 220.1
+  },
+  "first_pending": {
+   "PlumblineErrorBudgetBurnSlow": 0.0,
+   "PlumblineLatencyHigh": 0.0,
+   "PlumblineOverloaded": 0.0,
+   "PlumblineShardUnverified": 410.2,
+   "QdrantDiskFilling": 160.1,
+   "QdrantDiskFull": 160.1,
+   "QdrantNodeDown": 30.0,
+   "QdrantPodsMissing": 30.0
+  }
+ },
+ "metrics": {
+  "faults applied": {
+   "crash": 3,
+   "freeze": 4,
+   "partition": 3,
+   "disk-full": 4
+  },
+  "traffic": {
+   "requests": 7144,
+   "by_outcome": {
+    "200 complete": 6879,
+    "200 degraded": 66,
+    "429 overloaded": 144,
+    "503 incomplete_result": 55
+   },
+   "complete": 6879,
+   "degraded": 66,
+   "error_ratio": 0.0077,
+   "complete_scored": 6879,
+   "complete_recall_mean": 0.9991,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": 0.9576,
+   "complete_p50_ms": 38.5,
+   "complete_p95_ms": 61.0,
+   "complete_p99_ms": 76.8
+  }
+ },
+ "checks": [
+  {
+   "name": "service recovered after the last fault",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "6879 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "66 degraded answers"
+  },
+  {
+   "name": "the property held: no 200 answer was marked complete below the recall threshold",
+   "passed": true,
+   "detail": "6879 complete answers scored, 66 degraded"
+  },
+  {
+   "name": "faults produced degraded or refused answers (the test exercised the rule)",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "passed": true
+}
