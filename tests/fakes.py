@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import random
 
 import numpy as np
 
@@ -28,6 +29,9 @@ class FakeEmbedder:
 
 
 class Fault:
+    # One of the two replicas lost half its points; the other is whole.
+    # Qdrant still reports both as Active.
+    REPLICA_LOST_HALF = "replica_lost_half"
     DOWN = "down"  # every replica of the shard key is unreachable
     SLOW = "slow"  # answers after the timeout
     SHORT = "short"  # answers with fewer hits than asked
@@ -39,7 +43,18 @@ class Fault:
 class FakeCluster:
     """Exact search over in-memory shards. Faults apply per shard key."""
 
-    def __init__(self, n_points: int = 600, n_shards: int = 3, seed: int = 7, fingerprint: str = "sha256:" + "a" * 64):
+    def __init__(
+        self,
+        n_points: int = 600,
+        n_shards: int = 3,
+        seed: int = 7,
+        fingerprint: str = "sha256:" + "a" * 64,
+        peers: list[str] | None = None,
+    ):
+        # With peers set, the fake reports each replica's own count, as each
+        # Qdrant peer does from /collections/<name>/cluster.
+        self.peers = list(peers or [])
+        self.replica_rng = random.Random(seed)
         rng = np.random.default_rng(seed)
         v = rng.standard_normal((n_points, DIM)).astype(np.float32)
         self.vectors = v / np.linalg.norm(v, axis=1, keepdims=True)
@@ -65,10 +80,16 @@ class FakeCluster:
             search_ef=64,
         )
 
-    def _ids(self, key: str) -> np.ndarray:
+    def _ids(self, key: str, replica: int | None = None) -> np.ndarray:
+        """Point ids held by a shard key. Each request is served by one of two
+        replicas, chosen at random as Qdrant does."""
         n = len(self.keys)
         ids = np.arange(int(key[1:]), len(self.vectors), n)
         fault = self.faults.get(key)
+        if replica is None:
+            replica = self.replica_rng.randrange(2)
+        if fault == Fault.REPLICA_LOST_HALF:
+            return ids[: len(ids) // 2] if replica == 1 else ids
         if fault == Fault.LOST_HALF:
             ids = ids[: len(ids) // 2]
         elif fault == Fault.EMPTY:
@@ -105,6 +126,18 @@ class FakeCluster:
         if fault == Fault.SLOW:
             raise TimeoutError("timed out")
         return len(self._ids(shard_key))
+
+    async def replica_counts(self, collection, timeout_s):
+        from plumbline.qdrant import Replica
+
+        replicas = []
+        for i, key in enumerate(self.keys):
+            if self.faults.get(key) == Fault.DOWN:
+                continue
+            for r in range(2):
+                peer = self.peers[(i + r) % len(self.peers)]
+                replicas.append(Replica(peer, key, "Active", len(self._ids(key, replica=r))))
+        return replicas, []
 
     async def get_manifest(self, version, timeout_s=5.0):
         if version == self.manifest.index_version:

@@ -45,6 +45,9 @@ def test_api_pins_an_index_version_with_a_model_fingerprint():
     env = {e["name"]: e.get("value") for e in d["spec"]["template"]["spec"]["containers"][0]["env"]}
     assert "-m" in env["PLUMBLINE_INDEX_VERSION"]
     assert env["PLUMBLINE_COUNT_EACH_REQUEST"] == "true"
+    # Every Qdrant peer, for the per-replica count check.
+    peers = env["PLUMBLINE_QDRANT_PEERS"].split(",")
+    assert len(peers) == 3 and all(".qdrant-headless." in p for p in peers)
 
 
 def test_backup_job_serves_the_same_index_as_the_api():
