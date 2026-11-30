@@ -1,0 +1,160 @@
+{
+ "drill": "index-restore",
+ "title": "The index is lost and restored from backup",
+ "started": "2026-11-30 02:56:10",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-30 02:58:35",
+   "offset_s": 145.2,
+   "text": "Backup job succeeded in 115 s"
+  },
+  {
+   "t": "2026-11-30 03:03:18",
+   "offset_s": 427.8,
+   "text": "Restore verification passed in 282 s"
+  },
+  {
+   "t": "2026-11-30 03:03:20",
+   "offset_s": 430.2,
+   "text": "Live collection arxiv-20261129a-me3dc6cb60a80 deleted"
+  },
+  {
+   "t": "2026-11-30 03:04:50",
+   "offset_s": 520.5,
+   "text": "Restore job started"
+  },
+  {
+   "t": "2026-11-30 03:11:22",
+   "offset_s": 911.9,
+   "text": "Restore job succeeded after 392 s"
+  },
+  {
+   "t": "2026-11-30 03:11:22",
+   "offset_s": 911.9,
+   "text": "Strict requests answered complete for 30 s in a row"
+  }
+ ],
+ "alerts": {
+  "baseline": [
+   "BackupFailed",
+   "BackupStale",
+   "PlumblineIncompleteResults"
+  ],
+  "first_firing": {
+   "BackupFailed": 0.0,
+   "BackupStale": 0.0,
+   "PlumblineErrorBudgetBurnFast": 700.4,
+   "PlumblineIncompleteResults": 0.0,
+   "PlumblineOverloaded": 330.2,
+   "PlumblineShardUnverified": 560.3
+  },
+  "first_pending": {
+   "FluxReconcileFailing": 0.0,
+   "PlumblineErrorBudgetBurnFast": 580.3,
+   "PlumblineErrorBudgetBurnSlow": 490.3,
+   "PlumblineIncompleteResults": 60.0,
+   "PlumblineLatencyHigh": 760.4,
+   "PlumblineOverloaded": 0.0,
+   "PlumblineShardUnverified": 440.3
+  }
+ },
+ "metrics": {
+  "restore verification": "{\"backup\": {\"prefix\": \"20261129a-me3dc6cb60a80/20261130T025644Z\", \"index_version\": \"20261129a-me3dc6cb60a80\", \"points\": 300000, \"finished_at\": \"2026-11-30T02:58:28Z\"}, \"ok\": true, \"collection\": \"verify-20261129a-me3dc6cb60a80\", \"points\": 300000, \"upload_s\": 164.8, \"index_s\": 100.5, \"recall\": {\"n\": 500, \"mean\": 0.999, \"min\": 0.8, \"below_threshold\": 0}, \"total_s\": 276.1, \"took_s\": 276.6}",
+  "collections before": [
+   "arxiv-20261129a-me3dc6cb60a80",
+   "arxiv-dev2-me3dc6cb60a80"
+  ],
+  "during the outage": {
+   "requests": 913,
+   "by_outcome": {
+    "200 complete": 12,
+    "200 degraded": 450,
+    "503 incomplete_result": 451
+   },
+   "complete": 12,
+   "degraded": 450,
+   "error_ratio": 0.494,
+   "complete_scored": 12,
+   "complete_recall_mean": 0.9917,
+   "complete_recall_min": 0.9,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": 0.0,
+   "complete_p50_ms": 53.9,
+   "complete_p95_ms": 82.3,
+   "complete_p99_ms": 82.3
+  },
+  "restore job output": "{\"restored_from\": \"20261129a-me3dc6cb60a80/20261130T025644Z\", \"collection\": \"arxiv-20261129a-me3dc6cb60a80\", \"points\": 300000, \"upload_s\": 211.3, \"index_s\": 148.0, \"recall\": {\"n\": 500, \"mean\": 0.9996, \"min\": 0.9, \"below_threshold\": 0}, \"total_s\": 382.1, \"took_s\": 382.8}",
+  "whole drill": {
+   "requests": 9219,
+   "by_outcome": {
+    "200 complete": 5101,
+    "200 degraded": 1456,
+    "429 overloaded": 1179,
+    "503 503": 1,
+    "503 incomplete_result": 1482
+   },
+   "complete": 5101,
+   "degraded": 1456,
+   "error_ratio": 0.1609,
+   "complete_scored": 5101,
+   "complete_recall_mean": 0.999,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": 0.2907,
+   "complete_p50_ms": 54.6,
+   "complete_p95_ms": 280.0,
+   "complete_p99_ms": 446.1
+  },
+  "time from deletion to recovery (s)": 348.1,
+  "restore time (s)": 256.7,
+  "outage outcomes": {
+   "200 complete": 12,
+   "200 degraded": 450,
+   "503 incomplete_result": 451
+  }
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "300 requests, error ratio 0.0, recall mean 0.999"
+  },
+  {
+   "name": "backup before the fault succeeded",
+   "passed": true,
+   "detail": "{\"prefix\": \"20261129a-me3dc6cb60a80/20261130T025644Z\", \"index_version\": \"20261129a-me3dc6cb60a80\", \"points\": 300000, \"finished_at\": \"2026-11-30T02:58:28Z\", \"took_s\": 106.2}"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "5101 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "1456 degraded answers"
+  },
+  {
+   "name": "no strict request was answered complete while the index was gone",
+   "passed": true,
+   "detail": "15 s allowed for the count check to notice"
+  },
+  {
+   "name": "the restore job succeeded",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "PlumblineShardUnverified fired",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "service recovered after the restore",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "passed": true
+}

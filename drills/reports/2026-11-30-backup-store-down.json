@@ -1,0 +1,137 @@
+{
+ "drill": "backup-store-down",
+ "title": "The backup store is unreachable",
+ "started": "2026-11-30 03:11:32",
+ "machine": "Intel(R) Xeon(R) Processor @ 2.10GHz, 4 vCPU, 15 GiB RAM, Linux 6.18.44-fc-v880",
+ "events": [
+  {
+   "t": "2026-11-30 03:12:04",
+   "offset_s": 32.3,
+   "text": "Backup store cut off: packets to and from 10.244.3.7 dropped on every node"
+  },
+  {
+   "t": "2026-11-30 03:12:23",
+   "offset_s": 51.3,
+   "text": "Backup job during the outage failed after 19 s"
+  },
+  {
+   "t": "2026-11-30 03:12:33",
+   "offset_s": 61.3,
+   "text": "BackupFailed alert firing"
+  },
+  {
+   "t": "2026-11-30 03:12:35",
+   "offset_s": 63.5,
+   "text": "Packet drop rules removed"
+  },
+  {
+   "t": "2026-11-30 03:14:30",
+   "offset_s": 178.5,
+   "text": "Backup job after the fix succeeded in 115 s"
+  },
+  {
+   "t": "2026-11-30 03:14:30",
+   "offset_s": 178.5,
+   "text": "BackupFailed alert cleared"
+  }
+ ],
+ "alerts": {
+  "baseline": [
+   "PlumblineErrorBudgetBurnFast",
+   "PlumblineIncompleteResults"
+  ],
+  "first_firing": {
+   "BackupFailed": 60.0,
+   "PlumblineErrorBudgetBurnFast": 0.0,
+   "PlumblineIncompleteResults": 0.0
+  },
+  "first_pending": {
+   "PlumblineErrorBudgetBurnSlow": 0.0,
+   "PlumblineLatencyHigh": 0.0,
+   "PlumblineOverloaded": 0.0
+  }
+ },
+ "metrics": {
+  "backup during the outage": "{\"error\": \"EndpointConnectionError\", \"detail\": \"Could not connect to the endpoint URL: \\\"http://s3.backup-store:8333/plumbline-backups/20261129a-me3dc6cb60a80/20261130T031206Z/shard-s0.npy\\\"\"}",
+  "during the outage": {
+   "requests": 290,
+   "by_outcome": {
+    "200 complete": 286,
+    "429 overloaded": 4
+   },
+   "complete": 286,
+   "degraded": 0,
+   "error_ratio": 0.0,
+   "complete_scored": 286,
+   "complete_recall_mean": 0.9997,
+   "complete_recall_min": 0.9,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": null,
+   "complete_p50_ms": 44.4,
+   "complete_p95_ms": 79.4,
+   "complete_p99_ms": 97.2
+  },
+  "whole drill": {
+   "requests": 1785,
+   "by_outcome": {
+    "200 complete": 1717,
+    "429 overloaded": 68
+   },
+   "complete": 1717,
+   "degraded": 0,
+   "error_ratio": 0.0,
+   "complete_scored": 1717,
+   "complete_recall_mean": 0.9993,
+   "complete_recall_min": 0.8,
+   "complete_below_threshold": 0,
+   "degraded_recall_mean": null,
+   "complete_p50_ms": 49.8,
+   "complete_p95_ms": 94.9,
+   "complete_p99_ms": 122.9
+  },
+  "time from fix to a good backup (s)": 115.0
+ },
+ "checks": [
+  {
+   "name": "steady state before the fault",
+   "passed": true,
+   "detail": "300 requests, error ratio 0.0, recall mean 1.0"
+  },
+  {
+   "name": "every complete answer meets the per-query recall threshold",
+   "passed": true,
+   "detail": "1717 complete answers scored, 0 below 0.8, minimum 0.8"
+  },
+  {
+   "name": "every degraded answer names its missing shards",
+   "passed": true,
+   "detail": "0 degraded answers"
+  },
+  {
+   "name": "the backup during the outage failed and said so",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "BackupFailed fired",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "search was unaffected (error ratio 0)",
+   "passed": true,
+   "detail": ""
+  },
+  {
+   "name": "the backup after the fix succeeded",
+   "passed": true,
+   "detail": "{\"prefix\": \"20261129a-me3dc6cb60a80/20261130T031238Z\", \"index_version\": \"20261129a-me3dc6cb60a80\", \"points\": 300000, \"finished_at\": \"2026-11-30T03:14:25Z\", \"took_s\": 108.3}"
+  },
+  {
+   "name": "BackupFailed cleared after the good backup",
+   "passed": true,
+   "detail": ""
+  }
+ ],
+ "passed": true
+}
