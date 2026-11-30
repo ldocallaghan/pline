@@ -34,6 +34,11 @@ fi
 
 log "kind network, registry and git server"
 docker network inspect kind >/dev/null 2>&1 || docker network create kind >/dev/null
+# The git server has a fixed address near the top of the kind subnet, which
+# the cluster's EndpointSlice names. Docker gives other containers new
+# addresses from the bottom of the range when they restart.
+subnet="$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' kind)"
+GIT_IP="$(python3 -c 'import ipaddress, sys; print(ipaddress.ip_network(sys.argv[1])[-6])' "$subnet")"
 if ! docker inspect "$REGISTRY" >/dev/null 2>&1; then
   scripts/pull.sh "$REGISTRY_IMAGE" >/dev/null
   docker run -d --restart=always --name "$REGISTRY" --network kind -p 127.0.0.1:5001:5000 "$REGISTRY_IMAGE" >/dev/null
@@ -42,7 +47,7 @@ if ! docker inspect "$GITSRV" >/dev/null 2>&1; then
   scripts/pull.sh "$SOFT_SERVE_IMAGE" >/dev/null
   # Anonymous read and write is acceptable here: the server listens on the
   # loopback address and on the kind network only.
-  docker run -d --restart=always --name "$GITSRV" --network kind -p 127.0.0.1:23232:23232 \
+  docker run -d --restart=always --name "$GITSRV" --network kind --ip "$GIT_IP" -p 127.0.0.1:23232:23232 \
     -e SOFT_SERVE_ANON_ACCESS=read-write -v plumbline-git-data:/soft-serve "$SOFT_SERVE_IMAGE" >/dev/null
 fi
 
@@ -137,7 +142,10 @@ kubectl -n flux-system rollout status deploy/source-controller --timeout=180s
 kubectl -n flux-system rollout status deploy/kustomize-controller --timeout=180s
 # The git server runs outside the cluster on the kind network. A Service
 # with a fixed endpoint gives it a cluster DNS name.
-git_ip="$(docker inspect -f '{{(index .NetworkSettings.Networks "kind").IPAddress}}' "$GITSRV")"
+if [ "$(docker inspect -f '{{(index .NetworkSettings.Networks "kind").IPAddress}}' "$GITSRV")" != "$GIT_IP" ]; then
+  docker network disconnect kind "$GITSRV"
+  docker network connect --ip "$GIT_IP" kind "$GITSRV"
+fi
 cat <<EOF | kubectl apply -f - >/dev/null
 apiVersion: v1
 kind: Service
@@ -161,7 +169,7 @@ ports:
   - name: http
     port: 23232
 endpoints:
-  - addresses: ["$git_ip"]
+  - addresses: ["$GIT_IP"]
 EOF
 
 log "push this repository to the local git server"
