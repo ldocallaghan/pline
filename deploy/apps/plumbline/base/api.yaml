@@ -72,6 +72,10 @@ spec:
               value: "500"
             - name: PLUMBLINE_COUNT_EACH_REQUEST
               value: "true"
+            # Each peer reports only the replicas it holds; the API reads all
+            # three every second to find a replica whose count is wrong.
+            - name: PLUMBLINE_QDRANT_PEERS
+              value: http://qdrant-0.qdrant-headless.plumbline.svc:6333,http://qdrant-1.qdrant-headless.plumbline.svc:6333,http://qdrant-2.qdrant-headless.plumbline.svc:6333
           ports:
             - name: http
               containerPort: 8080

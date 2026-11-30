@@ -47,6 +47,8 @@ spec:
                   value: /var/run/secrets/plumbline/qdrant/api-key
                 - name: PLUMBLINE_PUSHGATEWAY
                   value: pushgateway.monitoring:9091
+                - name: PLUMBLINE_QDRANT_PEERS
+                  value: http://qdrant-0.qdrant-headless.plumbline.svc:6333,http://qdrant-1.qdrant-headless.plumbline.svc:6333,http://qdrant-2.qdrant-headless.plumbline.svc:6333
                 - name: AWS_SHARED_CREDENTIALS_FILE
                   value: /var/run/secrets/plumbline/s3/credentials
               resources:

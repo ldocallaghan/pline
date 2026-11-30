@@ -51,6 +51,8 @@ spec:
               value: /var/run/secrets/plumbline/qdrant/api-key
             - name: AWS_SHARED_CREDENTIALS_FILE
               value: /var/run/secrets/plumbline/s3/credentials
+            - name: PLUMBLINE_QDRANT_PEERS
+              value: http://qdrant-0.qdrant-headless.plumbline.svc:6333,http://qdrant-1.qdrant-headless.plumbline.svc:6333,http://qdrant-2.qdrant-headless.plumbline.svc:6333
           volumeMounts:
             - {name: qdrant-key, mountPath: /var/run/secrets/plumbline/qdrant, readOnly: true}
             - {name: s3, mountPath: /var/run/secrets/plumbline/s3, readOnly: true}
