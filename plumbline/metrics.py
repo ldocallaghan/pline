@@ -37,6 +37,19 @@ MODEL_INDEX_MATCH = Gauge(
     "plumbline_model_index_match",
     "1 when the index was built by this pod's model, 0 when not, -1 when unknown.",
 )
+# The background check. The exception label keeps a fixed set of classes so
+# its values stay bounded; anything else is "other".
+VERIFY_COUNT_EXCEPTIONS = ("TimeoutError", "TransportError", "QdrantError")
+VERIFY_COUNT_FAILURES = Counter(
+    "plumbline_verify_count_failures_total",
+    "Background counts of a shard key that failed, by exception class.",
+    ["exception"],
+)
+VERIFY_ROUND = Histogram(
+    "plumbline_verify_round_duration_seconds",
+    "Duration of one background check round: every shard key's count and every peer's replica counts.",
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 10.0),
+)
 SHARD_VERIFIED = Gauge(
     "plumbline_shard_verified", "1 when the shard key count matched the manifest recently.", ["shard"]
 )

@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from plumbline import metrics
 from plumbline.index import IndexManifest
 
 
@@ -79,11 +80,16 @@ class ShardVerifier:
             try:
                 n = await self._client.count_shard(self._m.collection, key, self._timeout)
             except Exception as exc:  # noqa: BLE001
-                return key, f"count failed: {type(exc).__name__}"
+                name = type(exc).__name__
+                label = name if name in metrics.VERIFY_COUNT_EXCEPTIONS else "other"
+                metrics.VERIFY_COUNT_FAILURES.labels(label).inc()
+                return key, f"count failed: {name}"
             expected = self._m.shard_counts[key]
             return key, None if n == expected else f"count: {n} != {expected}"
 
+        started = time.monotonic()
         results = await asyncio.gather(*(count(k) for k in self._m.shard_keys), self._replica_problems())
+        metrics.VERIFY_ROUND.observe(time.monotonic() - started)
         bad = {key: reason for key, reason in results[:-1] if reason is not None}
         now = time.monotonic()
         for key in self._m.shard_keys:
