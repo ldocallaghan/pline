@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
 # Install pinned command-line tools into .tools/bin.
 # Each download is checked against the checksum file its project publishes.
+#   scripts/tools.sh                 every tool
+#   scripts/tools.sh gitleaks trivy  only the tools named
 set -euo pipefail
+
+ALL="kind kubectl flux kubeconform kube-linter tofu tflint gitleaks trivy"
+WANT="${*:-$ALL}"
+for t in $WANT; do
+  case " $ALL " in *" $t "*) ;; *) echo "unknown tool: $t (known: $ALL)" >&2; exit 2 ;; esac
+done
+want() { case " $WANT " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/.tools/bin"
@@ -27,14 +36,14 @@ check() { # file sums-file
 
 fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
 
-if ! have kind "$KIND_VERSION"; then
+if want kind && ! have kind "$KIND_VERSION"; then
   fetch "$GH/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-$OS-$ARCH" "$TMP/kind-$OS-$ARCH"
   fetch "$GH/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-$OS-$ARCH.sha256sum" "$TMP/kind.sha"
   check "$TMP/kind-$OS-$ARCH" "$TMP/kind.sha"
   install -m 0755 "$TMP/kind-$OS-$ARCH" "$BIN/kind"; mark kind "$KIND_VERSION"
 fi
 
-if ! have kubectl "$KUBECTL_VERSION"; then
+if want kubectl && ! have kubectl "$KUBECTL_VERSION"; then
   fetch "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/$OS/$ARCH/kubectl" "$TMP/kubectl"
   fetch "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/$OS/$ARCH/kubectl.sha256" "$TMP/kubectl.sha"
   echo "$(cat "$TMP/kubectl.sha")  kubectl" > "$TMP/kubectl.sums"
@@ -42,7 +51,7 @@ if ! have kubectl "$KUBECTL_VERSION"; then
   install -m 0755 "$TMP/kubectl" "$BIN/kubectl"; mark kubectl "$KUBECTL_VERSION"
 fi
 
-if ! have flux "$FLUX_VERSION"; then
+if want flux && ! have flux "$FLUX_VERSION"; then
   v="${FLUX_VERSION#v}"
   fetch "$GH/fluxcd/flux2/releases/download/$FLUX_VERSION/flux_${v}_${OS}_${ARCH}.tar.gz" "$TMP/flux_${v}_${OS}_${ARCH}.tar.gz"
   fetch "$GH/fluxcd/flux2/releases/download/$FLUX_VERSION/flux_${v}_checksums.txt" "$TMP/flux.sums"
@@ -51,7 +60,7 @@ if ! have flux "$FLUX_VERSION"; then
   install -m 0755 "$TMP/flux" "$BIN/flux"; mark flux "$FLUX_VERSION"
 fi
 
-if ! have kubeconform "$KUBECONFORM_VERSION"; then
+if want kubeconform && ! have kubeconform "$KUBECONFORM_VERSION"; then
   fetch "$GH/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-$OS-$ARCH.tar.gz" "$TMP/kubeconform-$OS-$ARCH.tar.gz"
   fetch "$GH/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/CHECKSUMS" "$TMP/kc.sums"
   check "$TMP/kubeconform-$OS-$ARCH.tar.gz" "$TMP/kc.sums"
@@ -59,7 +68,7 @@ if ! have kubeconform "$KUBECONFORM_VERSION"; then
   install -m 0755 "$TMP/kubeconform" "$BIN/kubeconform"; mark kubeconform "$KUBECONFORM_VERSION"
 fi
 
-if ! have kube-linter "$KUBE_LINTER_VERSION"; then
+if want kube-linter && ! have kube-linter "$KUBE_LINTER_VERSION"; then
   fetch "$GH/stackrox/kube-linter/releases/download/$KUBE_LINTER_VERSION/kube-linter-linux.tar.gz" "$TMP/kube-linter-linux.tar.gz"
   echo "$KUBE_LINTER_SHA256  kube-linter-linux.tar.gz" > "$TMP/kl.sums"
   check "$TMP/kube-linter-linux.tar.gz" "$TMP/kl.sums"
@@ -67,7 +76,7 @@ if ! have kube-linter "$KUBE_LINTER_VERSION"; then
   install -m 0755 "$TMP/kube-linter" "$BIN/kube-linter"; mark kube-linter "$KUBE_LINTER_VERSION"
 fi
 
-if ! have tofu "$TOFU_VERSION"; then
+if want tofu && ! have tofu "$TOFU_VERSION"; then
   v="${TOFU_VERSION#v}"
   fetch "$GH/opentofu/opentofu/releases/download/$TOFU_VERSION/tofu_${v}_${OS}_${ARCH}.tar.gz" "$TMP/tofu_${v}_${OS}_${ARCH}.tar.gz"
   fetch "$GH/opentofu/opentofu/releases/download/$TOFU_VERSION/tofu_${v}_SHA256SUMS" "$TMP/tofu.sums"
@@ -76,7 +85,7 @@ if ! have tofu "$TOFU_VERSION"; then
   install -m 0755 "$TMP/tofu" "$BIN/tofu"; mark tofu "$TOFU_VERSION"
 fi
 
-if ! have tflint "$TFLINT_VERSION"; then
+if want tflint && ! have tflint "$TFLINT_VERSION"; then
   fetch "$GH/terraform-linters/tflint/releases/download/$TFLINT_VERSION/tflint_${OS}_${ARCH}.zip" "$TMP/tflint_${OS}_${ARCH}.zip"
   fetch "$GH/terraform-linters/tflint/releases/download/$TFLINT_VERSION/checksums.txt" "$TMP/tflint.sums"
   check "$TMP/tflint_${OS}_${ARCH}.zip" "$TMP/tflint.sums"
@@ -84,7 +93,7 @@ if ! have tflint "$TFLINT_VERSION"; then
   install -m 0755 "$TMP/tflint" "$BIN/tflint"; mark tflint "$TFLINT_VERSION"
 fi
 
-if ! have gitleaks "$GITLEAKS_VERSION"; then
+if want gitleaks && ! have gitleaks "$GITLEAKS_VERSION"; then
   v="${GITLEAKS_VERSION#v}"
   fetch "$GH/gitleaks/gitleaks/releases/download/$GITLEAKS_VERSION/gitleaks_${v}_${OS}_x64.tar.gz" "$TMP/gitleaks_${v}_${OS}_x64.tar.gz"
   fetch "$GH/gitleaks/gitleaks/releases/download/$GITLEAKS_VERSION/gitleaks_${v}_checksums.txt" "$TMP/gl.sums"
@@ -93,7 +102,7 @@ if ! have gitleaks "$GITLEAKS_VERSION"; then
   install -m 0755 "$TMP/gitleaks" "$BIN/gitleaks"; mark gitleaks "$GITLEAKS_VERSION"
 fi
 
-if ! have trivy "$TRIVY_VERSION"; then
+if want trivy && ! have trivy "$TRIVY_VERSION"; then
   v="${TRIVY_VERSION#v}"
   fetch "$GH/aquasecurity/trivy/releases/download/$TRIVY_VERSION/trivy_${v}_Linux-64bit.tar.gz" "$TMP/trivy_${v}_Linux-64bit.tar.gz"
   fetch "$GH/aquasecurity/trivy/releases/download/$TRIVY_VERSION/trivy_${v}_checksums.txt" "$TMP/trivy.sums"
@@ -103,6 +112,6 @@ if ! have trivy "$TRIVY_VERSION"; then
 fi
 
 echo "tools in $BIN:"
-for t in kind kubectl flux kubeconform kube-linter tofu tflint gitleaks trivy; do
+for t in $WANT; do
   printf '  %-12s %s\n' "$t" "$(cat "$BIN/.$t.version")"
 done

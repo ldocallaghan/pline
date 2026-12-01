@@ -22,7 +22,7 @@ jobs:
           python-version: "3.13"
       - run: sudo apt-get install -y shellcheck
       - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
-      - run: scripts/tools.sh
+      - run: scripts/tools.sh kubectl kubeconform kube-linter tofu tflint
       - run: scripts/lint.sh
 
   test:
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: scripts/tools.sh
+      - run: scripts/tools.sh gitleaks
       - name: Scan the full history
         run: .tools/bin/gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="--all" .
 
@@ -56,7 +56,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt
-      - run: scripts/tools.sh
+      - run: scripts/tools.sh trivy
       - run: .venv/bin/python pipeline/fetch_model.py minilm-l6-v2 --out data/models
       - name: Build
         run: |
