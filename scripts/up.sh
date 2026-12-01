@@ -33,7 +33,8 @@ if [ ! -x .venv/bin/python ]; then
 fi
 
 log "kind network, registry and git server"
-docker network inspect kind >/dev/null 2>&1 || docker network create kind >/dev/null
+# Docker 28 gives a container a fixed --ip only on a network created with an explicit subnet.
+docker network inspect kind >/dev/null 2>&1 || docker network create --subnet 172.30.0.0/16 kind >/dev/null
 # The git server has a fixed address near the top of the kind subnet, which
 # the cluster's EndpointSlice names. Docker gives other containers new
 # addresses from the bottom of the range when they restart.
