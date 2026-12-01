@@ -34,7 +34,8 @@ check() { # file sums-file
     echo "checksum failed for $name" >&2; exit 1; }
 }
 
-fetch() { curl -fsSL --retry 3 -o "$2" "$1"; }
+# --retry alone does not retry HTTP codes curl does not know, such as 618.
+fetch() { curl -fsSL --retry 3 --retry-all-errors -o "$2" "$1"; }
 
 if want kind && ! have kind "$KIND_VERSION"; then
   fetch "$GH/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-$OS-$ARCH" "$TMP/kind-$OS-$ARCH"
