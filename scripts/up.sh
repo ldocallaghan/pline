@@ -183,6 +183,8 @@ for ks in gateway flagger monitoring backup-store gateway-config local-access; d
 done
 
 log "buckets"
+# The S3 NodePort refuses connections for a few seconds after its Service is created.
+for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:8333/ && break; sleep 2; done
 .venv/bin/python scripts/buckets.py
 
 log "index"
