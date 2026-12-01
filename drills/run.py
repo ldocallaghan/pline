@@ -117,7 +117,9 @@ def build_variant(tag: str, patch: str | None, model: str = "minilm-l6-v2") -> s
         for m in os.listdir(os.path.join(ROOT, "data", "models")):
             os.symlink(os.path.join(ROOT, "data", "models", m), os.path.join(tmp, "data", "models", m))
         args = ["docker", "build", "-q", "--target", "api", "--build-arg", f"MODEL={model}", "-t", image]
-        if os.environ.get("HTTPS_PROXY") and os.path.exists(os.path.join(ROOT, ".out", "pip.conf")):
+        # PROXY_CA_BUNDLE names the proxy's CA certificate file; with it unset, no proxy settings are passed.
+        ca_bundle = os.environ.get("PROXY_CA_BUNDLE")
+        if os.environ.get("HTTPS_PROXY") and ca_bundle and os.path.exists(os.path.join(ROOT, ".out", "pip.conf")):
             args += [
                 "--network",
                 "host",
@@ -126,7 +128,7 @@ def build_variant(tag: str, patch: str | None, model: str = "minilm-l6-v2") -> s
                 "--secret",
                 f"id=pipconf,src={ROOT}/.out/pip.conf",
                 "--secret",
-                "id=ca,src=/root/.ccr/ca-bundle.crt",
+                f"id=ca,src={ca_bundle}",
             ]
         # Build context with model files copied (symlinks are not followed).
         ctx = tempfile.mkdtemp(prefix="ctx-")

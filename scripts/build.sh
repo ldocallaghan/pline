@@ -9,11 +9,12 @@ VERSION="${VERSION:-$(grep -A2 'name: plumbline-tools' deploy/apps/plumbline/loc
 MODELS="${MODELS:-minilm-l6-v2 bge-small-en-v1.5}"
 args=()
 # Builds behind an HTTPS proxy pass pip its settings as build secrets.
-if [ -n "${HTTPS_PROXY:-}" ] && [ -f /root/.ccr/ca-bundle.crt ]; then
+# PROXY_CA_BUNDLE names the proxy's CA certificate file; with it unset, no proxy settings are passed.
+if [ -n "${HTTPS_PROXY:-}" ] && [ -n "${PROXY_CA_BUNDLE:-}" ]; then
   mkdir -p .out
   printf '[global]\nproxy = %s\ncert = /etc/ssl/certs/build-ca.pem\n' "$HTTPS_PROXY" > .out/pip.conf
   printf 'Acquire::https::Proxy "%s";\nAcquire::https::CAInfo "/usr/local/share/ca-certificates/build-ca.crt";\n' "$HTTPS_PROXY" > .out/apt.conf
-  args+=(--network host --secret "id=pipconf,src=.out/pip.conf" --secret "id=aptconf,src=.out/apt.conf" --secret "id=ca,src=/root/.ccr/ca-bundle.crt")
+  args+=(--network host --secret "id=pipconf,src=.out/pip.conf" --secret "id=aptconf,src=.out/apt.conf" --secret "id=ca,src=$PROXY_CA_BUNDLE")
 fi
 scripts/pull.sh docker.io/library/python:3.13-slim >/dev/null
 for m in $MODELS; do
