@@ -103,6 +103,16 @@ def start_peer(i: int, image: str, base: str) -> None:
     )
 
 
+def remove_in_storage(image: str, peer: str, store: str, paths: list[str]) -> None:
+    """Delete paths under a stopped peer's storage directory.
+
+    Qdrant writes its storage as the image's user, which the user running
+    this test need not be, so the deletion runs in a container of the same
+    image with the peer's storage mounted."""
+    inside = ["/qdrant/storage/" + os.path.relpath(p, store) for p in paths]
+    sh("docker", "run", "--rm", "--volumes-from", peer, "--entrypoint", "rm", image, "-rf", "--", *inside)
+
+
 def cleanup() -> None:
     for i in range(3):
         sh("docker", "rm", "-f", f"q{i}", check=False)
@@ -239,13 +249,11 @@ def main() -> int:
             "segments of the damaged replica:", [(d[:8], size(os.path.join(shard_dir, "segments", d))) for d in by_size]
         )
         # Remove the largest segment, so the replica loses part of its points.
-        shutil.rmtree(os.path.join(shard_dir, "segments", by_size[-1]))
         # Empty the write-ahead log, so the lost segment cannot be replayed.
         # Qdrant needs the directory itself to start.
         wal = os.path.join(shard_dir, "wal")
-        for f in os.listdir(wal):
-            path = os.path.join(wal, f)
-            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+        doomed = [os.path.join(shard_dir, "segments", by_size[-1])] + [os.path.join(wal, f) for f in os.listdir(wal)]
+        remove_in_storage(args.qdrant_image, damaged, os.path.join(base, damaged), doomed)
         sh("docker", "start", damaged)
         urls[damaged] = f"http://{ip_of(damaged)}:6333"
         wait_ready(urls[damaged])
