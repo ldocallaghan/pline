@@ -192,7 +192,7 @@ log "index"
 version="$(awk '/PLUMBLINE_INDEX_VERSION/{getline; print $2; exit}' deploy/apps/plumbline/base/api.yaml)"
 if [ -d "data/artefacts/$version" ]; then
   kubectl -n plumbline rollout status statefulset/qdrant --timeout=10m
-  if kubectl -n plumbline get job "index-load-$version" >/dev/null 2>&1; then
+  if [ "$(kubectl -n plumbline get job "index-load-$version" -o jsonpath='{.status.succeeded}' 2>/dev/null)" = 1 ]; then
     echo "index $version already loaded"
   else
     scripts/index-load.sh "$version"
