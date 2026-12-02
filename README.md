@@ -70,7 +70,7 @@ A response recorded from the local cluster on 29 November 2026 (abstracts shorte
 
 ## Run it locally
 
-Needs Docker, Python 3.13, about 10 GB of free memory and 45 GB of disk. On the build machine the running cluster used 8.1 GB of memory, and Docker volumes, images and data took about 42 GB. Linux or macOS.
+Needs Docker, Python 3.13, about 10 GB of free memory and 45 GB of disk. On a machine with 4 vCPU and 15 GiB of RAM the running cluster used 8.1 GB of memory, and Docker volumes, images and data took about 42 GB. Linux or macOS.
 
 ```
 scripts/up.sh
