@@ -277,6 +277,7 @@ class AlertWatcher:
         self._stop = threading.Event()
         self._interval = interval
         self._baseline: set[str] = set()
+        self.polls_read = 0
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def _poll(self) -> list[tuple[str, str]]:
@@ -294,15 +295,14 @@ class AlertWatcher:
                         self.last_firing[name] = t
                     elif state == "pending":
                         self.first_pending.setdefault(name, t)
+                self.polls_read += 1
             except Exception:  # noqa: BLE001
                 pass
             self._stop.wait(self._interval)
 
     def start(self) -> AlertWatcher:
-        try:
-            self._baseline = {n for n, s in self._poll() if s == "firing"}
-        except Exception:  # noqa: BLE001
-            self._baseline = set()
+        # Without the baseline, an alert firing before the drill would count as fired during it.
+        self._baseline = {n for n, s in self._poll() if s == "firing"}
         self._thread.start()
         return self
 
@@ -405,8 +405,10 @@ class Drill:
             if fired:
                 for n in fired:
                     lines.append(f"- {n}: firing at +{alerts.first_firing[n] - self.start:.0f} s.")
-            else:
+            elif alerts.polls_read:
                 lines.append("- No alert fired.")
+            else:
+                lines.append("- Alerts could not be read from Prometheus during the drill.")
             if alerts.baseline:
                 lines.append(f"- Already firing before the drill: {', '.join(sorted(alerts.baseline))}.")
         lines += ["", "## Measurements", ""]
