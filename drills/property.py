@@ -64,8 +64,8 @@ class Fault:
         elif self.kind == "partition":
             for n in nodes():
                 for chain in ("FORWARD", "OUTPUT", "INPUT"):
-                    sh("docker", "exec", n, "iptables", "-I", chain, "-d", self.ip, "-j", "DROP", check=False)
-                    sh("docker", "exec", n, "iptables", "-I", chain, "-s", self.ip, "-j", "DROP", check=False)
+                    sh("docker", "exec", n, "iptables", "-I", chain, "-d", self.ip, "-j", "DROP")
+                    sh("docker", "exec", n, "iptables", "-I", chain, "-s", self.ip, "-j", "DROP")
         elif self.kind == "disk-full":
             sh(
                 "docker",
@@ -75,6 +75,12 @@ class Fault:
                 "-c",
                 "fallocate -l $(df --output=avail -B1 /mnt/plumbline-qdrant | tail -1) /mnt/plumbline-qdrant/property-fill || true",
             )
+            # fallocate can fail after taking the space, so df decides whether the disk is full.
+            free = int(
+                sh("docker", "exec", self.node, "df", "-B1", "--output=avail", "/mnt/plumbline-qdrant").split()[-1]
+            )
+            if free > 1 << 20:
+                raise RuntimeError(f"disk on {self.node} not filled: {free} bytes free")
 
     def heal(self) -> None:
         if self.kind == "freeze":
