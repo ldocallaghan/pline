@@ -1,15 +1,16 @@
-# The outside probe. It runs on GitHub's runners, outside the cluster, every
-# five minutes (GitHub may start scheduled runs late or skip them under
-# load; the status page shows any gap). Each run appends one record to the
-# status branch and publishes the status page with GitHub Pages.
+# The outside probe. It is meant to run on GitHub's runners, outside the
+# cluster, every five minutes (GitHub may start scheduled runs late or skip
+# them under load; the status page shows any gap). Each run appends one
+# record to the status branch and publishes the status page with GitHub Pages.
 #
 # Before enabling: set the repository variable PLUMBLINE_API_URL, create
 # the status branch, and enable GitHub Pages with "GitHub Actions" as source.
 name: probe
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
+  # The public API does not exist yet. When it does, restore the schedule:
+  # schedule:
+  #   - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:

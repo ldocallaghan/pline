@@ -124,7 +124,7 @@ There are two probes.
 
 **The in-cluster prober** (part of the checker) sends 4 probe queries a second through the gateway and scores every answer. It feeds the recall alerts.
 
-**The outside probe** (`probe/probe.py`) runs on GitHub's runners every five minutes, sends 20 probe queries to the public API, and appends one record per run to the `status` branch. The status page is built from these records alone and served by GitHub Pages, so it works when the cluster is down.
+**The outside probe** (`probe/probe.py`) is built to run on GitHub's runners every five minutes, send 20 probe queries to the public API, and append one record per run to the `status` branch. It is not running yet: the public API does not exist, and the schedule in `.github/workflows/probe.yml` is commented out until it does. The status page is built from these records alone and served by GitHub Pages, so it works when the cluster is down.
 
 The outside probe sees what a user sees: DNS, TLS, the network path, the gateway, the API and Qdrant together. It cannot see:
 
